@@ -1,4 +1,11 @@
 # BillSplit
+> [!IMPORTANT]
+> This project is part of my experiment coding with AI (vibe coding)<br>
+> So 99% code of this repo is AI-generated and I only did some small fix for AI slop code<br>
+> I'm decided to do this experiment because I have deep knowledge in ReactJS and would like to benchmark how well AI codes in 2026<br>
+> Overall, the code is not perfect, but with some human interventions it is acceptable<br>
+> I have no plan to maintain this repo, unless I need to fix some known bugs/issues<br>
+> Anything bellow this text are AI-generated.
 
 A beautiful, offline-first bill splitting app. Scan receipts with your camera or upload a photo/PDF — the app uses on-device OCR to extract items automatically. Assign items to people, and get a detailed breakdown of who owes what. Export to PDF or image.
 
