@@ -3,6 +3,7 @@ import autoTable from 'jspdf-autotable';
 import html2canvas from 'html2canvas';
 import type { BillData, PayerSummary } from '../types';
 import { formatCurrency, getBillTotals } from './calculations';
+import { APP_NAME, APP_SLUG } from '../config';
 
 export async function exportToPDF(bill: BillData, summaries: PayerSummary[]): Promise<void> {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -14,14 +15,13 @@ export async function exportToPDF(bill: BillData, summaries: PayerSummary[]): Pr
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(22);
   doc.setFont('helvetica', 'bold');
-  doc.text('BillSplit', 15, 16);
+  doc.text(APP_NAME, 15, 16);
   doc.setFontSize(10);
   doc.setFont('helvetica', 'normal');
   doc.text(bill.title || 'Receipt Split', 15, 24);
   doc.text(bill.date, 195, 24, { align: 'right' });
 
   let y = 45;
-
   doc.setTextColor(30, 30, 30);
   doc.setFontSize(12);
   doc.setFont('helvetica', 'bold');
@@ -30,7 +30,7 @@ export async function exportToPDF(bill: BillData, summaries: PayerSummary[]): Pr
 
   const itemRows = bill.items.map(item => [
     item.name,
-    item.quantity > 1 ? `×${item.quantity}` : '—',
+    item.quantity > 1 ? `x${item.quantity}` : '-',
     formatCurrency(item.price, currency),
     formatCurrency(item.price * item.quantity, currency),
     item.assignedTo.length === 0
@@ -55,7 +55,7 @@ export async function exportToPDF(bill: BillData, summaries: PayerSummary[]): Pr
 
   y = (doc as any).lastAutoTable.finalY + 6;
 
-  const totalsData = [
+  const totalsData: string[][] = [
     ['Subtotal', formatCurrency(subtotal, currency)],
     ...(bill.taxRate > 0 ? [[`Tax (${bill.taxRate}%)`, formatCurrency(taxAmount, currency)]] : []),
     ...(bill.tipAmount > 0 ? [['Tip', formatCurrency(bill.tipAmount, currency)]] : []),
@@ -79,7 +79,6 @@ export async function exportToPDF(bill: BillData, summaries: PayerSummary[]): Pr
   });
 
   y = (doc as any).lastAutoTable.finalY + 12;
-
   if (y > 240) { doc.addPage(); y = 20; }
 
   doc.setFontSize(12);
@@ -101,9 +100,9 @@ export async function exportToPDF(bill: BillData, summaries: PayerSummary[]): Pr
     doc.text(formatCurrency(summary.total, currency), 190, y + 5.5, { align: 'right' });
     y += 10;
 
-    const personRows = summary.items.map(pi => [
+    const personRows: string[][] = summary.items.map(pi => [
       pi.item.name,
-      pi.item.assignedTo.length > 1 ? `÷${pi.item.assignedTo.length}` : '—',
+      pi.item.assignedTo.length > 1 ? `/${pi.item.assignedTo.length}` : '-',
       formatCurrency(pi.amount, currency),
     ]);
     if (summary.taxShare > 0) personRows.push(['Tax share', '', formatCurrency(summary.taxShare, currency)]);
@@ -115,7 +114,8 @@ export async function exportToPDF(bill: BillData, summaries: PayerSummary[]): Pr
       theme: 'plain',
       bodyStyles: { fontSize: 8, textColor: [60, 60, 60] },
       columnStyles: {
-        0: { cellWidth: 110 }, 1: { cellWidth: 20, halign: 'center', textColor: [140, 140, 140] },
+        0: { cellWidth: 110 },
+        1: { cellWidth: 20, halign: 'center', textColor: [140, 140, 140] },
         2: { cellWidth: 40, halign: 'right' },
       },
       margin: { left: 20, right: 15 },
@@ -128,44 +128,80 @@ export async function exportToPDF(bill: BillData, summaries: PayerSummary[]): Pr
     doc.setPage(i);
     doc.setFontSize(8);
     doc.setTextColor(160, 160, 160);
-    doc.text(`BillSplit — Generated ${new Date().toLocaleString()}`, 15, 290);
+    doc.text(`${APP_NAME} — Generated ${new Date().toLocaleString()}`, 15, 290);
     doc.text(`Page ${i} of ${pageCount}`, 195, 290, { align: 'right' });
   }
 
-  doc.save(`billsplit-${bill.date}.pdf`);
+  doc.save(`${APP_SLUG}-${bill.date}.pdf`);
 }
 
-/**
- * Export the result section as a PNG image.
- * Before capturing, temporarily show the "always-expanded" duplicate cards
- * and hide the interactive (collapsible) ones, so all breakdowns appear.
- */
 export async function exportToImage(elementId: string): Promise<void> {
   const element = document.getElementById(elementId);
   if (!element) return;
 
-  // Swap visibility: show export-only cards, hide interactive ones
   const interactive = element.querySelectorAll<HTMLElement>('.result-interactive');
-  const exportOnly = element.querySelectorAll<HTMLElement>('.result-export-only');
-
+  const exportOnly  = element.querySelectorAll<HTMLElement>('.result-export-only');
   interactive.forEach(el => { el.style.display = 'none'; });
   exportOnly.forEach(el => { el.style.display = 'block'; });
 
+  await raf2();
+
+  const clone = element.cloneNode(true) as HTMLElement;
+  clone.style.cssText = '';
+  clone.style.overflow  = 'visible';
+  clone.style.maxHeight = 'none';
+  clone.style.height    = 'auto';
+
+  clone.querySelectorAll<HTMLElement>('.result-interactive').forEach(el => { el.style.display = 'none'; });
+  clone.querySelectorAll<HTMLElement>('.result-export-only').forEach(el => { el.style.display = 'block'; });
+
+  const EXPORT_WIDTH = 480;
+  const wrapper = document.createElement('div');
+  wrapper.style.cssText = [
+    'position:absolute',
+    'top:0',
+    'left:-99999px',
+    `width:${EXPORT_WIDTH}px`,
+    'background:#ffffff',
+    'padding:20px',
+    'box-sizing:border-box',
+    'overflow:visible',
+  ].join(';');
+
+  wrapper.appendChild(clone);
+  document.body.appendChild(wrapper);
+
+  await raf2();
+
+  const totalH = wrapper.scrollHeight;
+
   try {
-    const canvas = await html2canvas(element, {
+    const canvas = await html2canvas(wrapper, {
       backgroundColor: '#ffffff',
       scale: 2,
       useCORS: true,
       logging: false,
+      width:        EXPORT_WIDTH + 40,
+      height:       totalH,
+      windowWidth:  EXPORT_WIDTH + 40,
+      windowHeight: totalH,
+      x: 0,
+      y: 0,
+      scrollX: 0,
+      scrollY: 0,
     });
 
     const link = document.createElement('a');
-    link.download = `billsplit-${new Date().toISOString().split('T')[0]}.png`;
+    link.download = `${APP_SLUG}-${new Date().toISOString().split('T')[0]}.png`;
     link.href = canvas.toDataURL('image/png');
     link.click();
   } finally {
-    // Always restore UI state
+    document.body.removeChild(wrapper);
     interactive.forEach(el => { el.style.display = ''; });
     exportOnly.forEach(el => { el.style.display = 'none'; });
   }
+}
+
+function raf2(): Promise<void> {
+  return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 }

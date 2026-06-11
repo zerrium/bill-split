@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { ArrowLeft, Download, Image, ChevronDown, ChevronUp, Receipt, RefreshCw } from 'lucide-react';
 import { useApp } from '../../store/context';
+import { APP_NAME } from '../../config';
 import { calculateSplit, formatCurrency, getBillTotals } from '../../utils/calculations';
 import { exportToPDF, exportToImage } from '../../utils/export';
 import type { PayerSummary } from '../../types';
-import { v4 as uuidv4 } from 'uuid';
 import { clearState } from '../../utils/storage';
 import ConfirmDialog from '../ConfirmDialog';
 
@@ -72,7 +72,7 @@ export default function ResultStep() {
               <div>
                 <div className="flex items-center gap-2 mb-2">
                   <Receipt size={16} className="text-white/70" />
-                  <span className="text-white/70 text-xs font-medium uppercase tracking-wider">Bill Split</span>
+                  <span className="text-white/70 text-xs font-medium uppercase tracking-wider">{APP_NAME}</span>
                 </div>
                 <h3 className="text-white font-bold text-lg leading-tight">
                   {bill.title || 'Shared Bill'}

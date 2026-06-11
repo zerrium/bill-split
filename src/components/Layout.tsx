@@ -2,30 +2,37 @@ import type { ReactNode } from 'react';
 import { Sun, Moon, Monitor, Receipt } from 'lucide-react';
 import { useApp } from '../store/context';
 import type { Theme } from '../types';
+import { APP_NAME } from '../config';
 
 export default function Layout({ children }: { children: ReactNode }) {
   const { theme, setTheme } = useApp();
 
   const themes: { value: Theme; icon: ReactNode; label: string }[] = [
-    { value: 'light', icon: <Sun size={14} />, label: 'Light' },
-    { value: 'auto', icon: <Monitor size={14} />, label: 'Auto' },
-    { value: 'dark', icon: <Moon size={14} />, label: 'Dark' },
+    { value: 'light', icon: <Sun size={14} />,     label: 'Light' },
+    { value: 'auto',  icon: <Monitor size={14} />, label: 'Auto'  },
+    { value: 'dark',  icon: <Moon size={14} />,    label: 'Dark'  },
   ];
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: 'var(--bg)' }}>
-      <header className="sticky top-0 z-40 border-b" style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}>
+      <header
+        className="sticky top-0 z-40 border-b"
+        style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+      >
         <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-indigo-500 flex items-center justify-center shadow-sm">
               <Receipt size={16} className="text-white" />
             </div>
             <span className="font-bold text-base tracking-tight" style={{ color: 'var(--text)' }}>
-              BillSplit
+              {APP_NAME}
             </span>
           </div>
 
-          <div className="flex items-center gap-0.5 p-0.5 rounded-lg" style={{ backgroundColor: 'var(--surface-2)', border: '1px solid var(--border)' }}>
+          <div
+            className="flex items-center gap-0.5 p-0.5 rounded-lg"
+            style={{ backgroundColor: 'var(--surface-2)', border: '1px solid var(--border)' }}
+          >
             {themes.map(t => (
               <button
                 key={t.value}

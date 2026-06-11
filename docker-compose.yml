@@ -5,7 +5,12 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: billsplit-app
+      args:
+        # Set APP_NAME here to customise the app's display name throughout the UI,
+        # PWA manifest, page title, and exported files.
+        # If omitted, defaults to "BillSplit".
+        APP_NAME: ${APP_NAME:-BillSplit}
+    container_name: ${APP_NAME:-billsplit}-app
     ports:
       - "3000:80"
     restart: unless-stopped
@@ -16,16 +21,19 @@ services:
       retries: 3
       start_period: 10s
 
-  # Optional: run in development mode with hot reload
+  # Development mode with hot reload
   billsplit-dev:
     image: node:20-alpine
-    container_name: billsplit-dev
+    container_name: ${APP_NAME:-billsplit}-dev
     working_dir: /app
     volumes:
       - .:/app
       - /app/node_modules
     ports:
       - "5173:5173"
+    environment:
+      # Pass APP_NAME to Vite dev server as VITE_APP_NAME
+      VITE_APP_NAME: ${APP_NAME:-BillSplit}
     command: sh -c "npm ci --legacy-peer-deps && npm run dev -- --host 0.0.0.0"
     profiles:
       - dev

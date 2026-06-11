@@ -1,6 +1,7 @@
 import type { BillData, Step, Theme } from '../types';
+import { APP_SLUG } from '../config';
 
-const KEY = 'billsplit_state';
+const KEY = `${APP_SLUG}_state`;
 
 export interface PersistedState {
   bill: BillData;
@@ -22,7 +23,6 @@ export function loadState(): PersistedState | null {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as PersistedState;
-    // Basic shape guard
     if (!parsed.bill || !parsed.step) return null;
     return parsed;
   } catch {

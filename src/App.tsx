@@ -4,6 +4,7 @@ import { AppContext } from './store/context';
 import type { BillData, Step, Theme } from './types';
 import { useThemeEffect } from './hooks/useTheme';
 import { saveState } from './utils/storage';
+import { APP_SLUG } from './config';
 import Layout from './components/Layout';
 import PayersStep from './components/steps/PayersStep';
 import ScanStep from './components/steps/ScanStep';
@@ -24,10 +25,9 @@ export function makeFreshBill(): BillData {
   };
 }
 
-// Eagerly load persisted state at module level (runs once, before first render)
 function loadPersistedState() {
   try {
-    const raw = localStorage.getItem('billsplit_state');
+    const raw = localStorage.getItem(`${APP_SLUG}_state`);
     if (!raw) return null;
     const p = JSON.parse(raw);
     if (!p?.bill || !p?.step) return null;
@@ -49,15 +49,13 @@ export default function App() {
 
   useThemeEffect(theme);
 
-  // Keep refs in sync so the beforeunload handler always sees latest values
-  const billRef = useRef(bill);
-  const stepRef = useRef(step);
+  const billRef  = useRef(bill);
+  const stepRef  = useRef(step);
   const themeRef = useRef(theme);
-  useEffect(() => { billRef.current = bill; }, [bill]);
-  useEffect(() => { stepRef.current = step; }, [step]);
+  useEffect(() => { billRef.current  = bill;  }, [bill]);
+  useEffect(() => { stepRef.current  = step;  }, [step]);
   useEffect(() => { themeRef.current = theme; }, [theme]);
 
-  // Debounced save — fires 600ms after last change
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scheduleSave = useCallback((b: BillData, s: Step, t: Theme) => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -66,7 +64,6 @@ export default function App() {
     }, 600);
   }, []);
 
-  // Save immediately on tab close / refresh
   useEffect(() => {
     const handler = () => {
       if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -76,7 +73,6 @@ export default function App() {
     return () => window.removeEventListener('beforeunload', handler);
   }, []);
 
-  // Wrapped setters that trigger save
   const setBill = useCallback((b: BillData) => {
     setBillState(b);
     billRef.current = b;
@@ -114,8 +110,8 @@ export default function App() {
         <StepIndicator currentStep={step} />
         <div className="animate-fade-in">
           {step === 'payers' && <PayersStep />}
-          {step === 'scan' && <ScanStep />}
-          {step === 'items' && <ItemsStep />}
+          {step === 'scan'   && <ScanStep />}
+          {step === 'items'  && <ItemsStep />}
           {step === 'result' && <ResultStep />}
         </div>
       </Layout>
