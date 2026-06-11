@@ -7,10 +7,6 @@ export default defineConfig(({ mode }) => {
   const appName = (env.VITE_APP_NAME ?? '').trim() || 'BillSplit'
   const appSlug = appName.toLowerCase().replace(/[^a-z0-9]+/g, '-')
 
-  // Vite only replaces %VITE_*% tokens if the variable is actually in env.
-  // We inject it explicitly so it's always available even when not set in .env.
-  process.env.VITE_APP_NAME = appName
-
   return {
     plugins: [
       react(),
