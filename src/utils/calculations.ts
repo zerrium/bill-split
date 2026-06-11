@@ -3,7 +3,7 @@ import type { BillData, PayerSummary } from '../types';
 export function calculateSplit(bill: BillData): PayerSummary[] {
   const subtotal = bill.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const taxAmount = subtotal * (bill.taxRate / 100);
-  const totalWithTax = subtotal + taxAmount + bill.tipAmount;
+  // const totalWithTax = subtotal + taxAmount + bill.tipAmount;
 
   return bill.payers.map(payer => {
     const payerItems = bill.items

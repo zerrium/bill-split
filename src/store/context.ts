@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, type Dispatch, type SetStateAction, useContext } from 'react';
 import type { BillData, Step, Theme } from '../types';
 
 export interface AppState {
@@ -11,7 +11,7 @@ export interface AppState {
 }
 
 export interface AppActions {
-  setBill: (bill: BillData) => void;
+  setBill: Dispatch<SetStateAction<BillData>> | ((b: any) => void);
   setStep: (step: Step) => void;
   setTheme: (theme: Theme) => void;
   setProcessing: (v: boolean) => void;
