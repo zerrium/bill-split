@@ -114,7 +114,8 @@ export default function ResultStep() {
                 key={`export-${summary.payer.id}`}
                 summary={summary}
                 currency={bill.currency}
-                isExpanded={true}
+                isExpanded
+                exportMode
                 onToggle={() => {}}
               />
             ))}
@@ -200,17 +201,18 @@ export default function ResultStep() {
 }
 
 function PersonCard({
-  summary, currency, isExpanded, onToggle,
+  summary, currency, isExpanded, onToggle, exportMode = false,
 }: {
   summary: PayerSummary;
   currency: string;
   isExpanded: boolean;
   onToggle: () => void;
+  exportMode?: boolean;
 }) {
   const { payer, items, subtotal, taxShare, tipShare, total } = summary;
 
   return (
-    <div className="card overflow-hidden transition-all">
+    <div className={`card ${exportMode ? 'overflow-visible' : 'overflow-hidden transition-all'}`}>
       <button onClick={onToggle} className="w-full flex items-center gap-3 text-left">
         <div
           className="w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0"
@@ -235,11 +237,11 @@ function PersonCard({
       </button>
 
       {isExpanded && (
-        <div className="mt-3 pt-3 border-t space-y-1.5 animate-fade-in" style={{ borderColor: 'var(--border)' }}>
+        <div className={`mt-3 pt-3 border-t space-y-1.5 ${exportMode ? '' : 'animate-fade-in'}`} style={{ borderColor: 'var(--border)' }}>
           {items.map(({ item, amount, share }) => (
             <div key={item.id} className="flex items-center justify-between text-xs py-1">
               <div className="flex-1 min-w-0 flex items-center gap-2">
-                <span style={{ color: 'var(--text)' }} className="truncate">{item.name}</span>
+                <span style={{ color: 'var(--text)' }} className={exportMode ? 'whitespace-normal break-words leading-relaxed' : 'truncate'}>{item.name}</span>
                 {share < 1 && (
                   <span className="flex-shrink-0 px-1.5 py-0.5 rounded text-[10px]"
                     style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)' }}>

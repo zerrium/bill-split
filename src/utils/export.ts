@@ -139,15 +139,19 @@ export async function exportToImage(elementId: string): Promise<void> {
   const element = document.getElementById(elementId);
   if (!element) return;
 
+  const rootStyles = getComputedStyle(document.documentElement);
+  const themeBackground = rootStyles.getPropertyValue('--bg').trim() || rootStyles.backgroundColor || '#ffffff';
+
   const interactive = element.querySelectorAll<HTMLElement>('.result-interactive');
   const exportOnly  = element.querySelectorAll<HTMLElement>('.result-export-only');
   interactive.forEach(el => { el.style.display = 'none'; });
   exportOnly.forEach(el => { el.style.display = 'block'; });
 
   await raf2();
+  await document.fonts?.ready;
 
   const clone = element.cloneNode(true) as HTMLElement;
-  clone.style.cssText = '';
+  // clone.style.cssText = '';
   clone.style.overflow  = 'visible';
   clone.style.maxHeight = 'none';
   clone.style.height    = 'auto';
@@ -155,35 +159,47 @@ export async function exportToImage(elementId: string): Promise<void> {
   clone.querySelectorAll<HTMLElement>('.result-interactive').forEach(el => { el.style.display = 'none'; });
   clone.querySelectorAll<HTMLElement>('.result-export-only').forEach(el => { el.style.display = 'block'; });
 
+  clone.querySelectorAll<HTMLElement>('*').forEach(el => {
+    el.style.animation = 'none';
+    el.style.transition = 'none';
+  });
+
+  clone.querySelectorAll<HTMLElement>('.overflow-hidden').forEach(el => {
+    el.style.overflow = 'visible';
+  });
+
   const EXPORT_WIDTH = 480;
   const wrapper = document.createElement('div');
   wrapper.style.cssText = [
-    'position:absolute',
+    'position:fixed',
     'top:0',
     'left:-99999px',
     `width:${EXPORT_WIDTH}px`,
-    'background:#ffffff',
-    'padding:20px',
+    `background:${themeBackground}`,
+    'padding:8px',
     'box-sizing:border-box',
     'overflow:visible',
+    'z-index:-1',
+    'pointer-events:none',
   ].join(';');
 
   wrapper.appendChild(clone);
   document.body.appendChild(wrapper);
 
   await raf2();
+  await document.fonts?.ready;
 
   const totalH = wrapper.scrollHeight;
 
   try {
     const canvas = await html2canvas(wrapper, {
-      backgroundColor: '#ffffff',
+      backgroundColor: themeBackground,
       scale: 2,
       useCORS: true,
       logging: false,
-      width:        EXPORT_WIDTH + 40,
+      width:        EXPORT_WIDTH,
       height:       totalH,
-      windowWidth:  EXPORT_WIDTH + 40,
+      windowWidth:  EXPORT_WIDTH,
       windowHeight: totalH,
       x: 0,
       y: 0,
