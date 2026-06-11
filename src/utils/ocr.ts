@@ -1,5 +1,5 @@
 import Tesseract from 'tesseract.js';
-import { LineItem } from '../types';
+import type { LineItem } from '../types';
 import { v4 as uuidv4 } from 'uuid';
 
 export async function runOCR(

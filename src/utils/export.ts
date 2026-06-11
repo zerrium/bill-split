@@ -1,7 +1,7 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import html2canvas from 'html2canvas';
-import { BillData, PayerSummary } from '../types';
+import type { BillData, PayerSummary } from '../types';
 import { formatCurrency, getBillTotals } from './calculations';
 
 export async function exportToPDF(bill: BillData, summaries: PayerSummary[]): Promise<void> {
@@ -9,7 +9,6 @@ export async function exportToPDF(bill: BillData, summaries: PayerSummary[]): Pr
   const { subtotal, taxAmount, total } = getBillTotals(bill);
   const currency = bill.currency;
 
-  // Header
   doc.setFillColor(99, 102, 241);
   doc.rect(0, 0, 210, 35, 'F');
   doc.setTextColor(255, 255, 255);
@@ -23,14 +22,12 @@ export async function exportToPDF(bill: BillData, summaries: PayerSummary[]): Pr
 
   let y = 45;
 
-  // Bill Summary Section
   doc.setTextColor(30, 30, 30);
   doc.setFontSize(12);
   doc.setFont('helvetica', 'bold');
   doc.text('Bill Summary', 15, y);
   y += 6;
 
-  // Items table
   const itemRows = bill.items.map(item => [
     item.name,
     item.quantity > 1 ? `×${item.quantity}` : '—',
@@ -38,10 +35,7 @@ export async function exportToPDF(bill: BillData, summaries: PayerSummary[]): Pr
     formatCurrency(item.price * item.quantity, currency),
     item.assignedTo.length === 0
       ? 'Unassigned'
-      : bill.payers
-          .filter(p => item.assignedTo.includes(p.id))
-          .map(p => p.name)
-          .join(', '),
+      : bill.payers.filter(p => item.assignedTo.includes(p.id)).map(p => p.name).join(', '),
   ]);
 
   autoTable(doc, {
@@ -52,10 +46,8 @@ export async function exportToPDF(bill: BillData, summaries: PayerSummary[]): Pr
     headStyles: { fillColor: [99, 102, 241], textColor: 255, fontStyle: 'bold', fontSize: 9 },
     bodyStyles: { fontSize: 8, textColor: [30, 30, 30] },
     columnStyles: {
-      0: { cellWidth: 60 },
-      1: { cellWidth: 15, halign: 'center' },
-      2: { cellWidth: 28, halign: 'right' },
-      3: { cellWidth: 28, halign: 'right' },
+      0: { cellWidth: 60 }, 1: { cellWidth: 15, halign: 'center' },
+      2: { cellWidth: 28, halign: 'right' }, 3: { cellWidth: 28, halign: 'right' },
       4: { cellWidth: 55 },
     },
     margin: { left: 15, right: 15 },
@@ -63,7 +55,6 @@ export async function exportToPDF(bill: BillData, summaries: PayerSummary[]): Pr
 
   y = (doc as any).lastAutoTable.finalY + 6;
 
-  // Totals
   const totalsData = [
     ['Subtotal', formatCurrency(subtotal, currency)],
     ...(bill.taxRate > 0 ? [[`Tax (${bill.taxRate}%)`, formatCurrency(taxAmount, currency)]] : []),
@@ -76,10 +67,7 @@ export async function exportToPDF(bill: BillData, summaries: PayerSummary[]): Pr
     body: totalsData,
     theme: 'plain',
     bodyStyles: { fontSize: 9 },
-    columnStyles: {
-      0: { cellWidth: 40, fontStyle: 'normal' },
-      1: { cellWidth: 30, halign: 'right' },
-    },
+    columnStyles: { 0: { cellWidth: 40 }, 1: { cellWidth: 30, halign: 'right' } },
     margin: { left: 130, right: 15 },
     didParseCell: (data) => {
       if (data.row.index === totalsData.length - 1) {
@@ -92,11 +80,7 @@ export async function exportToPDF(bill: BillData, summaries: PayerSummary[]): Pr
 
   y = (doc as any).lastAutoTable.finalY + 12;
 
-  // Per-person breakdown
-  if (y > 240) {
-    doc.addPage();
-    y = 20;
-  }
+  if (y > 240) { doc.addPage(); y = 20; }
 
   doc.setFontSize(12);
   doc.setFont('helvetica', 'bold');
@@ -107,7 +91,6 @@ export async function exportToPDF(bill: BillData, summaries: PayerSummary[]): Pr
   for (const summary of summaries) {
     if (y > 250) { doc.addPage(); y = 20; }
 
-    // Person header
     doc.setFillColor(245, 245, 255);
     doc.roundedRect(15, y, 180, 8, 2, 2, 'F');
     doc.setFontSize(10);
@@ -123,7 +106,6 @@ export async function exportToPDF(bill: BillData, summaries: PayerSummary[]): Pr
       pi.item.assignedTo.length > 1 ? `÷${pi.item.assignedTo.length}` : '—',
       formatCurrency(pi.amount, currency),
     ]);
-
     if (summary.taxShare > 0) personRows.push(['Tax share', '', formatCurrency(summary.taxShare, currency)]);
     if (summary.tipShare > 0) personRows.push(['Tip share', '', formatCurrency(summary.tipShare, currency)]);
 
@@ -133,17 +115,14 @@ export async function exportToPDF(bill: BillData, summaries: PayerSummary[]): Pr
       theme: 'plain',
       bodyStyles: { fontSize: 8, textColor: [60, 60, 60] },
       columnStyles: {
-        0: { cellWidth: 110 },
-        1: { cellWidth: 20, halign: 'center', textColor: [140, 140, 140] },
+        0: { cellWidth: 110 }, 1: { cellWidth: 20, halign: 'center', textColor: [140, 140, 140] },
         2: { cellWidth: 40, halign: 'right' },
       },
       margin: { left: 20, right: 15 },
     });
-
     y = (doc as any).lastAutoTable.finalY + 6;
   }
 
-  // Footer
   const pageCount = doc.getNumberOfPages();
   for (let i = 1; i <= pageCount; i++) {
     doc.setPage(i);
@@ -156,19 +135,37 @@ export async function exportToPDF(bill: BillData, summaries: PayerSummary[]): Pr
   doc.save(`billsplit-${bill.date}.pdf`);
 }
 
+/**
+ * Export the result section as a PNG image.
+ * Before capturing, temporarily show the "always-expanded" duplicate cards
+ * and hide the interactive (collapsible) ones, so all breakdowns appear.
+ */
 export async function exportToImage(elementId: string): Promise<void> {
   const element = document.getElementById(elementId);
   if (!element) return;
 
-  const canvas = await html2canvas(element, {
-    backgroundColor: '#ffffff',
-    scale: 2,
-    useCORS: true,
-    logging: false,
-  });
+  // Swap visibility: show export-only cards, hide interactive ones
+  const interactive = element.querySelectorAll<HTMLElement>('.result-interactive');
+  const exportOnly = element.querySelectorAll<HTMLElement>('.result-export-only');
 
-  const link = document.createElement('a');
-  link.download = `billsplit-${new Date().toISOString().split('T')[0]}.png`;
-  link.href = canvas.toDataURL('image/png');
-  link.click();
+  interactive.forEach(el => { el.style.display = 'none'; });
+  exportOnly.forEach(el => { el.style.display = 'block'; });
+
+  try {
+    const canvas = await html2canvas(element, {
+      backgroundColor: '#ffffff',
+      scale: 2,
+      useCORS: true,
+      logging: false,
+    });
+
+    const link = document.createElement('a');
+    link.download = `billsplit-${new Date().toISOString().split('T')[0]}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  } finally {
+    // Always restore UI state
+    interactive.forEach(el => { el.style.display = ''; });
+    exportOnly.forEach(el => { el.style.display = 'none'; });
+  }
 }

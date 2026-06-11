@@ -1,16 +1,18 @@
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { ArrowLeft, Download, Image, ChevronDown, ChevronUp, Receipt, RefreshCw } from 'lucide-react';
 import { useApp } from '../../store/context';
 import { calculateSplit, formatCurrency, getBillTotals } from '../../utils/calculations';
 import { exportToPDF, exportToImage } from '../../utils/export';
-import { PayerSummary } from '../../types';
+import type { PayerSummary } from '../../types';
 import { v4 as uuidv4 } from 'uuid';
+import { clearState } from '../../utils/storage';
+import ConfirmDialog from '../ConfirmDialog';
 
 export default function ResultStep() {
-  const { bill, setBill, setStep } = useApp();
+  const { bill, setBill, setStep, makeFreshBill } = useApp();
   const [expanded, setExpanded] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
-  const resultRef = useRef<HTMLDivElement>(null);
+  const [showNewBillConfirm, setShowNewBillConfirm] = useState(false);
 
   const summaries = calculateSplit(bill);
   const { subtotal, taxAmount, total } = getBillTotals(bill);
@@ -25,156 +27,180 @@ export default function ResultStep() {
     try { await exportToImage('result-export'); } finally { setExporting(false); }
   };
 
-  const startOver = () => {
-    setBill({
-      id: uuidv4(),
-      title: '',
-      date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
-      payers: [],
-      items: [],
-      taxRate: 0,
-      tipAmount: 0,
-      currency: 'USD',
-    });
+  const handleConfirmNewBill = () => {
+    clearState();
+    setBill(makeFreshBill());
     setStep('payers');
+    setShowNewBillConfirm(false);
   };
 
   return (
-    <div className="animate-slide-up space-y-5">
-      <div className="flex items-start justify-between">
-        <div>
-          <h2 className="section-title">Here's the split</h2>
-          <p className="section-desc">Breakdown of who owes what.</p>
-        </div>
-        <button onClick={startOver} className="btn-ghost flex items-center gap-1.5 text-xs mt-1">
-          <RefreshCw size={12} />
-          New bill
-        </button>
-      </div>
+    <>
+      {showNewBillConfirm && (
+        <ConfirmDialog
+          title="Start a new bill?"
+          message="This will clear all current data including payers, items, and the bill details. This cannot be undone."
+          confirmLabel="Yes, clear it"
+          cancelLabel="Keep editing"
+          danger
+          onConfirm={handleConfirmNewBill}
+          onCancel={() => setShowNewBillConfirm(false)}
+        />
+      )}
 
-      {/* The exportable result card */}
-      <div id="result-export" className="space-y-4 p-1">
-        {/* Bill header */}
-        <div className="card" style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}>
-          <div className="flex items-start justify-between">
-            <div>
-              <div className="flex items-center gap-2 mb-2">
-                <Receipt size={16} className="text-white/70" />
-                <span className="text-white/70 text-xs font-medium uppercase tracking-wider">Bill Split</span>
-              </div>
-              <h3 className="text-white font-bold text-lg leading-tight">
-                {bill.title || 'Shared Bill'}
-              </h3>
-              <p className="text-white/60 text-xs mt-1">{bill.date}</p>
-            </div>
-            <div className="text-right">
-              <div className="text-white/70 text-xs mb-1">Total</div>
-              <div className="text-white font-bold text-2xl font-mono">
-                {formatCurrency(total, bill.currency)}
-              </div>
-            </div>
+      <div className="animate-slide-up space-y-5">
+        <div className="flex items-start justify-between">
+          <div>
+            <h2 className="section-title">Here's the split</h2>
+            <p className="section-desc">Breakdown of who owes what.</p>
           </div>
-          <div className="mt-4 pt-4 border-t border-white/20 flex justify-between text-xs text-white/60">
-            <span>{bill.items.length} items</span>
-            <span>{bill.payers.length} people</span>
-            {bill.taxRate > 0 && <span>Tax {bill.taxRate}%</span>}
-            {bill.tipAmount > 0 && <span>Tip {formatCurrency(bill.tipAmount, bill.currency)}</span>}
-          </div>
+          <button
+            onClick={() => setShowNewBillConfirm(true)}
+            className="btn-ghost flex items-center gap-1.5 text-xs mt-1"
+          >
+            <RefreshCw size={12} />
+            New bill
+          </button>
         </div>
 
-        {/* Per-person cards */}
-        <div className="space-y-3">
-          {summaries.map(summary => (
-            <PersonCard
-              key={summary.payer.id}
-              summary={summary}
-              currency={bill.currency}
-              isExpanded={expanded === summary.payer.id}
-              onToggle={() => setExpanded(expanded === summary.payer.id ? null : summary.payer.id)}
-            />
-          ))}
-        </div>
+        {/* ── Exportable region ───────────────────────────────────────────── */}
+        <div id="result-export" className="space-y-4 p-1">
 
-        {/* Bill breakdown */}
-        <div className="card space-y-2">
-          <h4 className="text-sm font-semibold mb-3" style={{ color: 'var(--text)' }}>Bill breakdown</h4>
-          {bill.items.map(item => (
-            <div key={item.id} className="flex items-center justify-between text-sm py-1.5 border-b last:border-0" style={{ borderColor: 'var(--border)' }}>
-              <div className="flex-1 min-w-0">
-                <span style={{ color: 'var(--text)' }}>{item.name}</span>
-                {item.quantity > 1 && <span className="text-xs ml-1.5" style={{ color: 'var(--text-muted)' }}>×{item.quantity}</span>}
-              </div>
-              <div className="flex items-center gap-3 ml-3">
-                <div className="flex gap-1">
-                  {bill.payers.filter(p => item.assignedTo.includes(p.id)).map(p => (
-                    <span key={p.id} className="w-4 h-4 rounded-full text-[8px] text-white flex items-center justify-center font-bold" style={{ backgroundColor: p.color }}>
-                      {p.name.charAt(0)}
-                    </span>
-                  ))}
+          {/* Bill header card */}
+          <div className="card" style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}>
+            <div className="flex items-start justify-between">
+              <div>
+                <div className="flex items-center gap-2 mb-2">
+                  <Receipt size={16} className="text-white/70" />
+                  <span className="text-white/70 text-xs font-medium uppercase tracking-wider">Bill Split</span>
                 </div>
-                <span className="font-mono text-xs font-medium" style={{ color: 'var(--text)' }}>
-                  {formatCurrency(item.price * item.quantity, bill.currency)}
-                </span>
+                <h3 className="text-white font-bold text-lg leading-tight">
+                  {bill.title || 'Shared Bill'}
+                </h3>
+                <p className="text-white/60 text-xs mt-1">{bill.date}</p>
+              </div>
+              <div className="text-right">
+                <div className="text-white/70 text-xs mb-1">Total</div>
+                <div className="text-white font-bold text-2xl font-mono">
+                  {formatCurrency(total, bill.currency)}
+                </div>
               </div>
             </div>
-          ))}
+            <div className="mt-4 pt-4 border-t border-white/20 flex justify-between text-xs text-white/60">
+              <span>{bill.items.length} items</span>
+              <span>{bill.payers.length} people</span>
+              {bill.taxRate > 0 && <span>Tax {bill.taxRate}%</span>}
+              {bill.tipAmount > 0 && <span>Tip {formatCurrency(bill.tipAmount, bill.currency)}</span>}
+            </div>
+          </div>
 
-          <div className="pt-2 space-y-1">
-            <div className="flex justify-between text-xs" style={{ color: 'var(--text-muted)' }}>
-              <span>Subtotal</span>
-              <span className="font-mono">{formatCurrency(subtotal, bill.currency)}</span>
-            </div>
-            {bill.taxRate > 0 && (
-              <div className="flex justify-between text-xs" style={{ color: 'var(--text-muted)' }}>
-                <span>Tax ({bill.taxRate}%)</span>
-                <span className="font-mono">{formatCurrency(taxAmount, bill.currency)}</span>
+          {/* Per-person cards — interactive (collapsible) in normal view */}
+          <div className="space-y-3 result-interactive">
+            {summaries.map(summary => (
+              <PersonCard
+                key={summary.payer.id}
+                summary={summary}
+                currency={bill.currency}
+                isExpanded={expanded === summary.payer.id}
+                onToggle={() => setExpanded(expanded === summary.payer.id ? null : summary.payer.id)}
+              />
+            ))}
+          </div>
+
+          {/* Per-person cards — always fully expanded, only shown in exported image */}
+          <div className="space-y-3 result-export-only" style={{ display: 'none' }}>
+            {summaries.map(summary => (
+              <PersonCard
+                key={`export-${summary.payer.id}`}
+                summary={summary}
+                currency={bill.currency}
+                isExpanded={true}
+                onToggle={() => {}}
+              />
+            ))}
+          </div>
+
+          {/* Bill breakdown */}
+          <div className="card space-y-2">
+            <h4 className="text-sm font-semibold mb-3" style={{ color: 'var(--text)' }}>Bill breakdown</h4>
+            {bill.items.map(item => (
+              <div key={item.id} className="flex items-center justify-between text-sm py-1.5 border-b last:border-0" style={{ borderColor: 'var(--border)' }}>
+                <div className="flex-1 min-w-0">
+                  <span style={{ color: 'var(--text)' }}>{item.name}</span>
+                  {item.quantity > 1 && <span className="text-xs ml-1.5" style={{ color: 'var(--text-muted)' }}>×{item.quantity}</span>}
+                </div>
+                <div className="flex items-center gap-3 ml-3">
+                  <div className="flex gap-1">
+                    {bill.payers.filter(p => item.assignedTo.includes(p.id)).map(p => (
+                      <span key={p.id} className="w-4 h-4 rounded-full text-[8px] text-white flex items-center justify-center font-bold" style={{ backgroundColor: p.color }}>
+                        {p.name.charAt(0)}
+                      </span>
+                    ))}
+                  </div>
+                  <span className="font-mono text-xs font-medium" style={{ color: 'var(--text)' }}>
+                    {formatCurrency(item.price * item.quantity, bill.currency)}
+                  </span>
+                </div>
               </div>
-            )}
-            {bill.tipAmount > 0 && (
+            ))}
+
+            <div className="pt-2 space-y-1">
               <div className="flex justify-between text-xs" style={{ color: 'var(--text-muted)' }}>
-                <span>Tip</span>
-                <span className="font-mono">{formatCurrency(bill.tipAmount, bill.currency)}</span>
+                <span>Subtotal</span>
+                <span className="font-mono">{formatCurrency(subtotal, bill.currency)}</span>
               </div>
-            )}
-            <div className="flex justify-between text-sm font-bold pt-2 border-t" style={{ borderColor: 'var(--border)' }}>
-              <span style={{ color: 'var(--text)' }}>Total</span>
-              <span className="font-mono text-indigo-400">{formatCurrency(total, bill.currency)}</span>
+              {bill.taxRate > 0 && (
+                <div className="flex justify-between text-xs" style={{ color: 'var(--text-muted)' }}>
+                  <span>Tax ({bill.taxRate}%)</span>
+                  <span className="font-mono">{formatCurrency(taxAmount, bill.currency)}</span>
+                </div>
+              )}
+              {bill.tipAmount > 0 && (
+                <div className="flex justify-between text-xs" style={{ color: 'var(--text-muted)' }}>
+                  <span>Tip</span>
+                  <span className="font-mono">{formatCurrency(bill.tipAmount, bill.currency)}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-sm font-bold pt-2 border-t" style={{ borderColor: 'var(--border)' }}>
+                <span style={{ color: 'var(--text)' }}>Total</span>
+                <span className="font-mono text-indigo-400">{formatCurrency(total, bill.currency)}</span>
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Export & nav buttons */}
-      <div className="space-y-2 no-print">
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            onClick={handleExportPDF}
-            disabled={exporting}
-            className="btn-primary flex items-center justify-center gap-2 text-sm"
-          >
-            <Download size={15} />
-            {exporting ? 'Exporting…' : 'Export PDF'}
-          </button>
-          <button
-            onClick={handleExportImage}
-            disabled={exporting}
-            className="btn-secondary flex items-center justify-center gap-2 text-sm"
-          >
-            <Image size={15} />
-            Save as Image
+        {/* ── Buttons ────────────────────────────────────────────────────── */}
+        <div className="space-y-2 no-print">
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={handleExportPDF}
+              disabled={exporting}
+              className="btn-primary flex items-center justify-center gap-2 text-sm"
+            >
+              <Download size={15} />
+              {exporting ? 'Exporting…' : 'Export PDF'}
+            </button>
+            <button
+              onClick={handleExportImage}
+              disabled={exporting}
+              className="btn-secondary flex items-center justify-center gap-2 text-sm"
+            >
+              <Image size={15} />
+              {exporting ? 'Saving…' : 'Save as Image'}
+            </button>
+          </div>
+          <button onClick={() => setStep('items')} className="btn-ghost w-full flex items-center justify-center gap-2 text-sm">
+            <ArrowLeft size={14} />
+            Edit items
           </button>
         </div>
-        <button onClick={() => setStep('items')} className="btn-ghost w-full flex items-center justify-center gap-2 text-sm">
-          <ArrowLeft size={14} />
-          Edit items
-        </button>
       </div>
-    </div>
+    </>
   );
 }
 
 function PersonCard({
-  summary, currency, isExpanded, onToggle
+  summary, currency, isExpanded, onToggle,
 }: {
   summary: PayerSummary;
   currency: string;
@@ -185,10 +211,7 @@ function PersonCard({
 
   return (
     <div className="card overflow-hidden transition-all">
-      <button
-        onClick={onToggle}
-        className="w-full flex items-center gap-3 text-left"
-      >
+      <button onClick={onToggle} className="w-full flex items-center gap-3 text-left">
         <div
           className="w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0"
           style={{ backgroundColor: payer.color }}

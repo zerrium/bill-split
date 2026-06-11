@@ -1,5 +1,6 @@
-import { useState, KeyboardEvent } from 'react';
-import { Plus, Trash2, UserPlus, ArrowRight, DollarSign } from 'lucide-react';
+import { useState } from 'react';
+import type { KeyboardEvent } from 'react';
+import { Plus, Trash2, UserPlus, ArrowRight } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { useApp } from '../../store/context';
 import { getPayerColor } from '../../utils/colors';
@@ -40,11 +41,10 @@ export default function PayersStep() {
         <p className="section-desc">Add everyone who will share the receipt. You need at least 2 people.</p>
       </div>
 
-      {/* Bill settings */}
       <div className="card space-y-4">
         <h3 className="text-sm font-semibold" style={{ color: 'var(--text)' }}>Bill Details</h3>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
+        <div className="grid grid-cols-3 gap-3">
+          <div className="col-span-2">
             <label className="label">Bill name</label>
             <input
               type="text"
@@ -69,7 +69,6 @@ export default function PayersStep() {
         </div>
       </div>
 
-      {/* Payers list */}
       <div className="card space-y-3">
         <h3 className="text-sm font-semibold" style={{ color: 'var(--text)' }}>
           Participants <span className="text-[var(--text-muted)] font-normal">({bill.payers.length})</span>
@@ -85,7 +84,7 @@ export default function PayersStep() {
         )}
 
         <div className="space-y-2">
-          {bill.payers.map((payer, idx) => (
+          {bill.payers.map(payer => (
             <div
               key={payer.id}
               className="flex items-center gap-3 px-3 py-2.5 rounded-xl animate-fade-in"
@@ -108,7 +107,6 @@ export default function PayersStep() {
           ))}
         </div>
 
-        {/* Add payer input */}
         <div className="flex gap-2 pt-1">
           <input
             type="text"
@@ -130,7 +128,6 @@ export default function PayersStep() {
         </div>
       </div>
 
-      {/* Quick add suggestions */}
       {bill.payers.length === 0 && (
         <div className="flex flex-wrap gap-2">
           {['Alice', 'Bob', 'Charlie', 'Dave'].map(name => (

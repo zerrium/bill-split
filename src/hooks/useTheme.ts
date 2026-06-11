@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Theme } from '../types';
+import type { Theme } from '../types';
 
 export function useThemeEffect(theme: Theme) {
   useEffect(() => {
@@ -9,7 +9,6 @@ export function useThemeEffect(theme: Theme) {
     } else if (theme === 'light') {
       root.classList.remove('dark');
     } else {
-      // Auto: follow system
       const mq = window.matchMedia('(prefers-color-scheme: dark)');
       if (mq.matches) root.classList.add('dark');
       else root.classList.remove('dark');

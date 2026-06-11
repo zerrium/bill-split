@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Plus, Trash2, ArrowRight, ArrowLeft, Check, Users, DollarSign, Percent, AlertCircle } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { useApp } from '../../store/context';
-import { LineItem } from '../../types';
+import type { LineItem } from '../../types';
 
 export default function ItemsStep() {
   const { bill, setBill, setStep } = useApp();
@@ -45,9 +45,8 @@ export default function ItemsStep() {
         <p className="section-desc">Verify the items from the receipt and assign who ordered each one.</p>
       </div>
 
-      {/* Items */}
       <div className="space-y-3">
-        {bill.items.map((item, idx) => (
+        {bill.items.map(item => (
           <ItemRow
             key={item.id}
             item={item}
@@ -114,7 +113,6 @@ export default function ItemsStep() {
           </div>
         )}
 
-        {/* Subtotal summary */}
         <div className="pt-2 border-t" style={{ borderColor: 'var(--border)' }}>
           <div className="flex justify-between text-sm">
             <span style={{ color: 'var(--text-muted)' }}>Subtotal</span>
@@ -149,7 +147,6 @@ export default function ItemsStep() {
         </div>
       </div>
 
-      {/* Warning */}
       {unassignedItems.length > 0 && (
         <div className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-500/10 animate-fade-in">
           <AlertCircle size={15} className="text-amber-400 flex-shrink-0 mt-0.5" />
@@ -159,7 +156,6 @@ export default function ItemsStep() {
         </div>
       )}
 
-      {/* Navigation */}
       <div className="flex gap-3">
         <button onClick={() => setStep('scan')} className="btn-secondary flex items-center gap-2 text-sm">
           <ArrowLeft size={14} />
@@ -192,36 +188,65 @@ function ItemRow({
 
   return (
     <div className={`card space-y-3 transition-all ${!hasAssignment ? 'border-amber-500/30' : ''}`}>
-      <div className="flex gap-2">
-        {/* Name */}
-        <input
-          type="text"
-          className="input-field flex-1 text-sm"
-          placeholder="Item name…"
-          value={item.name}
-          onChange={e => onChange({ name: e.target.value })}
-        />
-        {/* Quantity */}
-        <input
-          type="number"
-          className="input-field w-16 text-center text-sm"
-          value={item.quantity}
-          min={1} max={99}
-          onChange={e => onChange({ quantity: Math.max(1, parseInt(e.target.value) || 1) })}
-          title="Quantity"
-        />
-        {/* Price */}
-        <input
-          type="number"
-          className="input-field w-24 text-right text-sm font-mono"
-          placeholder="0.00"
-          value={item.price || ''}
-          min={0} step={0.01}
-          onChange={e => onChange({ price: parseFloat(e.target.value) || 0 })}
-        />
-        <button onClick={onRemove} className="p-2 rounded-lg hover:bg-red-500/10 text-[var(--text-muted)] hover:text-red-400 transition-colors flex-shrink-0">
-          <Trash2 size={14} />
-        </button>
+      {/*
+        Layout: name field is always at least 250px.
+        We use a CSS container query approach via a flex-wrap trick:
+        - Name takes min 250px, flex-grows to fill available space
+        - Qty + Price + Delete sit in a flex row that wraps below name when there isn't enough room
+        The outer div is flex-wrap, so when the card is too narrow for name+controls side by side,
+        the controls row drops below the name automatically.
+      */}
+      <div className="flex flex-wrap gap-2 items-start">
+        {/* Name — min 240px, grows */}
+        <div className="flex-wrap flex-1">
+          <label className="label text-[10px] mb-1">Item Name</label>
+          <input
+            type="text"
+            className="input-field text-sm"
+            style={{ minWidth: '240px', flex: '1 1 240px' }}
+            placeholder="Item name…"
+            value={item.name}
+            onChange={e => onChange({ name: e.target.value })}
+          />
+        </div>
+
+        {/* Controls row: qty + price + delete — shrinks but doesn't go below natural width */}
+        <div className="flex gap-2 items-center flex-shrink-0">
+          {/* Quantity */}
+          <div className="flex flex-col">
+            <label className="label text-[10px] mb-1">Qty</label>
+            <input
+              type="number"
+              className="input-field w-20 text-center text-sm font-mono"
+              value={item.quantity}
+              min={1} max={99}
+              onChange={e => onChange({ quantity: Math.max(1, parseInt(e.target.value) || 1) })}
+              title="Quantity"
+            />
+          </div>
+
+          {/* Price */}
+          <div className="flex flex-col">
+            <label className="label text-[10px] mb-1">Price</label>
+            <input
+              type="number"
+              className="input-field w-32 text-right text-sm font-mono"
+              placeholder="0.00"
+              value={item.price || ''}
+              min={0} step={0.01}
+              onChange={e => onChange({ price: parseFloat(e.target.value) || 0 })}
+            />
+          </div>
+
+          {/* Delete — aligned to bottom of controls */}
+          <button
+            onClick={onRemove}
+            className="p-2 rounded-lg hover:bg-red-500/10 text-[var(--text-muted)] hover:text-red-400 transition-colors self-end mb-0.5"
+            title="Remove item"
+          >
+            <Trash2 size={24} />
+          </button>
+        </div>
       </div>
 
       {/* Assignment */}

@@ -16,7 +16,8 @@
     "jspdf-autotable": "^5.0.8",
     "html2canvas": "^1.4.1",
     "lucide-react": "^1.17.0",
-    "uuid": "^14.0.0"
+    "uuid": "^14.0.0",
+    "heic2any": "^0.0.4"
   },
   "devDependencies": {
     "@types/react": "^18.3.31",

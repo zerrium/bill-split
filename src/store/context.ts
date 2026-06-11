@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import { BillData, Step, Theme } from '../types';
+import type { BillData, Step, Theme } from '../types';
 
 export interface AppState {
   bill: BillData;
@@ -16,6 +16,7 @@ export interface AppActions {
   setTheme: (theme: Theme) => void;
   setProcessing: (v: boolean) => void;
   setOcrProgress: (p: number, status?: string) => void;
+  makeFreshBill: () => BillData;
 }
 
 export const AppContext = createContext<(AppState & AppActions) | null>(null);

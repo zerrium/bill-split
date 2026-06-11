@@ -1,5 +1,5 @@
 import { Users, ScanLine, ListChecks, BarChart3 } from 'lucide-react';
-import { Step } from '../types';
+import type { Step } from '../types';
 
 const STEPS = [
   { id: 'payers' as Step, label: 'People', icon: Users },

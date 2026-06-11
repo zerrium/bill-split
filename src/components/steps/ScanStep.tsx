@@ -1,19 +1,23 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { Camera, Upload, FileText, X, RotateCcw, CheckCircle, AlertCircle, ArrowRight, ArrowLeft, Zap } from 'lucide-react';
+import { Camera, Upload, FileText, X, RotateCcw, CheckCircle, AlertCircle, ArrowRight, ArrowLeft, Zap, Crop } from 'lucide-react';
 import { useApp } from '../../store/context';
-import { runOCR, parseReceiptText, convertToLineItems, preprocessImage } from '../../utils/ocr';
+import { runOCR, parseReceiptText, convertToLineItems } from '../../utils/ocr';
+import { isHeicFile, convertHeicToJpeg } from '../../utils/heic';
+import ImageCropper from '../ImageCropper';
 import { v4 as uuidv4 } from 'uuid';
 
-type ScanMode = 'choice' | 'camera' | 'processing' | 'done' | 'error';
+type ScanMode = 'choice' | 'camera' | 'crop' | 'processing' | 'done' | 'error';
 
 export default function ScanStep() {
-  const { bill, setBill, setStep, setOcrProgress, isProcessing, setProcessing } = useApp();
+  const { bill, setBill, setStep, setOcrProgress, setProcessing } = useApp();
   const [mode, setMode] = useState<ScanMode>('choice');
   const [preview, setPreview] = useState<string | null>(null);
+  // Raw image before crop (data URL)
+  const [rawImageSrc, setRawImageSrc] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [progress, setProgress] = useState(0);
   const [statusText, setStatusText] = useState('');
-  const [isCameraOn, setIsCameraOn] = useState(false);
+  const [convertingHeic, setConvertingHeic] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -24,17 +28,16 @@ export default function ScanStep() {
       streamRef.current.getTracks().forEach(t => t.stop());
       streamRef.current = null;
     }
-    setIsCameraOn(false);
   }, []);
 
-  useEffect(() => {
-    return () => stopCamera();
-  }, [stopCamera]);
+  useEffect(() => () => stopCamera(), [stopCamera]);
+
+  // ─── Camera ─────────────────────────────────────────────────────────────
 
   const startCamera = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }
+        video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
       });
       streamRef.current = stream;
       if (videoRef.current) {
@@ -42,7 +45,6 @@ export default function ScanStep() {
         await videoRef.current.play();
       }
       setMode('camera');
-      setIsCameraOn(true);
     } catch {
       setErrorMsg('Camera access denied or unavailable. Please upload a photo instead.');
       setMode('error');
@@ -54,56 +56,101 @@ export default function ScanStep() {
     const canvas = document.createElement('canvas');
     canvas.width = videoRef.current.videoWidth;
     canvas.height = videoRef.current.videoHeight;
-    const ctx = canvas.getContext('2d')!;
-    ctx.drawImage(videoRef.current, 0, 0);
+    canvas.getContext('2d')!.drawImage(videoRef.current, 0, 0);
     const dataUrl = canvas.toDataURL('image/jpeg', 0.95);
-    setPreview(dataUrl);
     stopCamera();
-    processImage(dataUrl);
+    openCrop(dataUrl);
   };
+
+  // ─── File upload (images + HEIC + PDF) ──────────────────────────────────
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    // Reset input so same file can be re-selected
+    e.target.value = '';
 
+    // PDF: go straight to processing (no crop)
     if (file.type === 'application/pdf') {
-      // For PDF, skip OCR preprocessing and use directly
-      const url = URL.createObjectURL(file);
-      setPreview(url);
+      const previewUrl = URL.createObjectURL(file);
+      setPreview(previewUrl);
       processFile(file);
       return;
     }
 
-    // For images
-    setPreview(URL.createObjectURL(file));
-    setMode('processing');
-    setStatusText('Enhancing image quality…');
-    setProgress(5);
-
-    try {
-      const enhanced = await preprocessImage(file);
-      processImage(enhanced);
-    } catch {
-      processFile(file);
+    // HEIC/HEIF: convert first
+    if (isHeicFile(file)) {
+      setConvertingHeic(true);
+      setMode('processing');
+      setStatusText('Converting HEIC photo…');
+      setProgress(8);
+      try {
+        const jpegBlob = await convertHeicToJpeg(file);
+        const dataUrl = await blobToDataUrl(jpegBlob);
+        setConvertingHeic(false);
+        openCrop(dataUrl);
+      } catch {
+        setConvertingHeic(false);
+        setErrorMsg('Could not convert HEIC photo. Try exporting it as JPEG first.');
+        setMode('error');
+      }
+      return;
     }
+
+    // Regular image
+    const dataUrl = await fileToDataUrl(file);
+    openCrop(dataUrl);
   };
+
+  // ─── Crop ────────────────────────────────────────────────────────────────
+
+  const openCrop = (dataUrl: string) => {
+    setRawImageSrc(dataUrl);
+    setMode('crop');
+  };
+
+  const handleCropConfirm = (croppedDataUrl: string) => {
+    setRawImageSrc(null);
+    setPreview(croppedDataUrl);
+    processImage(croppedDataUrl);
+  };
+
+  const handleCropCancel = () => {
+    setRawImageSrc(null);
+    setMode('choice');
+  };
+
+  // ─── OCR processing ──────────────────────────────────────────────────────
 
   const processImage = async (source: string) => {
     setMode('processing');
     setProcessing(true);
-    setProgress(10);
-    setStatusText('Starting OCR engine…');
+    setProgress(5);
+    setStatusText('Enhancing image quality…');
 
     try {
-      const text = await runOCR(source, (p, s) => {
-        setProgress(p);
+      // Preprocess: enhance contrast for better OCR
+      let enhanced = source;
+      try {
+        enhanced = await preprocessDataUrl(source);
+      } catch {
+        // fall back to original if enhancement fails
+      }
+
+      setProgress(15);
+      setStatusText('Starting OCR engine…');
+
+      const text = await runOCR(enhanced, (p, s) => {
+        // Map OCR progress 0-100 → 15-95 in our bar
+        const mapped = 15 + Math.round(p * 0.8);
+        setProgress(mapped);
         setStatusText(s || '');
-        setOcrProgress(p, s);
+        setOcrProgress(mapped, s);
       });
 
-      setProgress(95);
+      setProgress(96);
       setStatusText('Parsing receipt items…');
-      await new Promise(r => setTimeout(r, 300));
+      await delay(250);
 
       const parsed = parseReceiptText(text);
       const items = convertToLineItems(parsed);
@@ -115,9 +162,13 @@ export default function ScanStep() {
       }));
 
       setProgress(100);
-      setStatusText(items.length > 0 ? `Found ${items.length} items!` : 'No items detected — add manually.');
+      setStatusText(
+        items.length > 0
+          ? `Found ${items.length} item${items.length !== 1 ? 's' : ''}!`
+          : 'No items detected — add manually.',
+      );
       setMode('done');
-    } catch (e) {
+    } catch {
       setErrorMsg('Failed to read the receipt. You can add items manually.');
       setMode('error');
     } finally {
@@ -128,15 +179,16 @@ export default function ScanStep() {
   const processFile = async (file: File) => {
     setMode('processing');
     setProcessing(true);
-
+    setProgress(10);
+    setStatusText('Starting OCR engine…');
     try {
       const text = await runOCR(file, (p, s) => {
         setProgress(p);
         setStatusText(s || '');
       });
-      const parsed = parseReceiptText(text);
-      const items = convertToLineItems(parsed);
+      const items = convertToLineItems(parseReceiptText(text));
       setBill(b => ({ ...b, items: items.length > 0 ? items : b.items }));
+      setProgress(100);
       setMode('done');
     } catch {
       setMode('error');
@@ -146,28 +198,50 @@ export default function ScanStep() {
     }
   };
 
+  // ─── Helpers ─────────────────────────────────────────────────────────────
+
   const reset = () => {
     setMode('choice');
     setPreview(null);
+    setRawImageSrc(null);
     setProgress(0);
     setStatusText('');
     setErrorMsg('');
+    setConvertingHeic(false);
     stopCamera();
   };
 
   const skipScan = () => {
-    setBill(b => ({ ...b, items: b.items.length > 0 ? b.items : [{ id: uuidv4(), name: 'Item 1', price: 0, quantity: 1, assignedTo: [] }] }));
+    setBill(b => ({
+      ...b,
+      items: b.items.length > 0 ? b.items : [{ id: uuidv4(), name: 'Item 1', price: 0, quantity: 1, assignedTo: [] }],
+    }));
     setStep('items');
   };
+
+  // ─── Render ──────────────────────────────────────────────────────────────
+
+  // Crop overlay is fullscreen — render outside normal flow
+  if (mode === 'crop' && rawImageSrc) {
+    return (
+      <ImageCropper
+        imageSrc={rawImageSrc}
+        onConfirm={handleCropConfirm}
+        onCancel={handleCropCancel}
+      />
+    );
+  }
 
   return (
     <div className="animate-slide-up space-y-5">
       <div>
         <h2 className="section-title">Scan the receipt</h2>
-        <p className="section-desc">Take a photo or upload an image of the receipt. We'll extract the items automatically.</p>
+        <p className="section-desc">
+          Take a photo or upload an image of the receipt — including HEIC from iPhone. We'll crop and extract items automatically.
+        </p>
       </div>
 
-      {/* Choice screen */}
+      {/* ── Choice ─────────────────────────────────────────────────────── */}
       {mode === 'choice' && (
         <div className="space-y-3">
           <button
@@ -179,7 +253,7 @@ export default function ScanStep() {
             </div>
             <div>
               <div className="font-semibold text-sm" style={{ color: 'var(--text)' }}>Open Camera</div>
-              <div className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>Take a photo of your receipt</div>
+              <div className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>Take a photo — crop before scanning</div>
             </div>
             <ArrowRight size={16} className="ml-auto text-[var(--text-muted)] group-hover:text-indigo-400 transition-colors" />
           </button>
@@ -193,7 +267,9 @@ export default function ScanStep() {
             </div>
             <div>
               <div className="font-semibold text-sm" style={{ color: 'var(--text)' }}>Upload File</div>
-              <div className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>Image (JPG, PNG) or PDF</div>
+              <div className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                JPG · PNG · HEIC · PDF
+              </div>
             </div>
             <ArrowRight size={16} className="ml-auto text-[var(--text-muted)] group-hover:text-emerald-400 transition-colors" />
           </button>
@@ -201,12 +277,18 @@ export default function ScanStep() {
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/*,.pdf"
+            accept="image/*,.heic,.heif,.pdf"
             className="hidden"
             onChange={handleFileUpload}
           />
 
-          <div className="flex items-center gap-3 my-4">
+          {/* HEIC badge */}
+          <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ backgroundColor: 'var(--surface-2)' }}>
+            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-400 uppercase tracking-wider">HEIC</span>
+            <span className="text-xs" style={{ color: 'var(--text-muted)' }}>iPhone HEIC photos are supported — converted automatically</span>
+          </div>
+
+          <div className="flex items-center gap-3 my-2">
             <div className="flex-1 h-px" style={{ backgroundColor: 'var(--border)' }} />
             <span className="text-xs" style={{ color: 'var(--text-muted)' }}>or</span>
             <div className="flex-1 h-px" style={{ backgroundColor: 'var(--border)' }} />
@@ -222,20 +304,22 @@ export default function ScanStep() {
         </div>
       )}
 
-      {/* Camera view */}
+      {/* ── Camera ─────────────────────────────────────────────────────── */}
       {mode === 'camera' && (
         <div className="space-y-4">
           <div className="camera-container relative bg-black" style={{ aspectRatio: '4/3' }}>
             <video ref={videoRef} className="w-full h-full object-cover rounded-2xl" playsInline muted />
             <div className="camera-overlay">
-              {/* Corner markers */}
               <div className="camera-corner top-3 left-3 border-t-2 border-l-2 rounded-tl-md" />
               <div className="camera-corner top-3 right-3 border-t-2 border-r-2 rounded-tr-md" />
               <div className="camera-corner bottom-3 left-3 border-b-2 border-l-2 rounded-bl-md" />
               <div className="camera-corner bottom-3 right-3 border-b-2 border-r-2 rounded-br-md" />
             </div>
             <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-4">
-              <button onClick={reset} className="w-12 h-12 rounded-full bg-black/50 flex items-center justify-center text-white backdrop-blur-sm">
+              <button
+                onClick={reset}
+                className="w-12 h-12 rounded-full bg-black/50 flex items-center justify-center text-white backdrop-blur-sm"
+              >
                 <X size={18} />
               </button>
               <button
@@ -246,17 +330,31 @@ export default function ScanStep() {
               </button>
             </div>
           </div>
-          <p className="text-center text-xs" style={{ color: 'var(--text-muted)' }}>
-            Position the receipt within the frame and tap capture
-          </p>
+          <div className="flex items-center justify-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
+            <Crop size={12} className="text-indigo-400" />
+            You'll crop the photo before scanning
+          </div>
         </div>
       )}
 
-      {/* Processing */}
+      {/* ── Processing ─────────────────────────────────────────────────── */}
       {mode === 'processing' && (
         <div className="card space-y-5">
-          {preview && (
-            <img src={preview} alt="Receipt" className="w-full max-h-48 object-contain rounded-xl" style={{ backgroundColor: 'var(--surface-2)' }} />
+          {preview && !convertingHeic && (
+            <img
+              src={preview}
+              alt="Receipt"
+              className="w-full max-h-48 object-contain rounded-xl"
+              style={{ backgroundColor: 'var(--surface-2)' }}
+            />
+          )}
+          {convertingHeic && (
+            <div className="flex items-center justify-center h-32 rounded-xl" style={{ backgroundColor: 'var(--surface-2)' }}>
+              <div className="text-center space-y-2">
+                <div className="text-2xl">📷</div>
+                <div className="text-xs font-medium text-indigo-400">Converting HEIC…</div>
+              </div>
+            </div>
           )}
           <div className="space-y-3">
             <div className="flex items-center justify-between text-sm">
@@ -268,17 +366,22 @@ export default function ScanStep() {
             </div>
             <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
               <Zap size={12} className="text-indigo-400 animate-pulse" />
-              Running OCR on your device — fully private, no data leaves your browser
+              Running on your device — no data leaves your browser
             </div>
           </div>
         </div>
       )}
 
-      {/* Done */}
+      {/* ── Done ───────────────────────────────────────────────────────── */}
       {mode === 'done' && (
         <div className="card space-y-4">
           {preview && (
-            <img src={preview} alt="Receipt" className="w-full max-h-40 object-contain rounded-xl" style={{ backgroundColor: 'var(--surface-2)' }} />
+            <img
+              src={preview}
+              alt="Receipt"
+              className="w-full max-h-44 object-contain rounded-xl"
+              style={{ backgroundColor: 'var(--surface-2)' }}
+            />
           )}
           <div className="flex items-start gap-3 p-3 rounded-xl bg-emerald-500/10">
             <CheckCircle size={18} className="text-emerald-400 flex-shrink-0 mt-0.5" />
@@ -286,7 +389,7 @@ export default function ScanStep() {
               <div className="text-sm font-semibold text-emerald-400">Receipt scanned!</div>
               <div className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
                 {bill.items.length > 0
-                  ? `Found ${bill.items.length} item${bill.items.length > 1 ? 's' : ''}. Review and edit them in the next step.`
+                  ? `Found ${bill.items.length} item${bill.items.length > 1 ? 's' : ''}. Review and edit in the next step.`
                   : 'No items detected automatically. You can add them manually.'}
               </div>
             </div>
@@ -296,7 +399,10 @@ export default function ScanStep() {
               <RotateCcw size={14} />
               Rescan
             </button>
-            <button onClick={() => setStep('items')} className="btn-primary flex-1 flex items-center justify-center gap-2">
+            <button
+              onClick={() => setStep('items')}
+              className="btn-primary flex-1 flex items-center justify-center gap-2"
+            >
               Review Items
               <ArrowRight size={16} />
             </button>
@@ -304,7 +410,7 @@ export default function ScanStep() {
         </div>
       )}
 
-      {/* Error */}
+      {/* ── Error ──────────────────────────────────────────────────────── */}
       {mode === 'error' && (
         <div className="card space-y-4">
           <div className="flex items-start gap-3 p-3 rounded-xl bg-red-500/10">
@@ -319,7 +425,10 @@ export default function ScanStep() {
               <RotateCcw size={14} />
               Try again
             </button>
-            <button onClick={() => setStep('items')} className="btn-primary flex-1 flex items-center justify-center gap-2">
+            <button
+              onClick={() => setStep('items')}
+              className="btn-primary flex-1 flex items-center justify-center gap-2"
+            >
               Add Manually
               <ArrowRight size={16} />
             </button>
@@ -327,9 +436,11 @@ export default function ScanStep() {
         </div>
       )}
 
-      {/* Back button */}
       {mode === 'choice' && (
-        <button onClick={() => setStep('payers')} className="btn-ghost flex items-center gap-2 text-sm mx-auto">
+        <button
+          onClick={() => setStep('payers')}
+          className="btn-ghost flex items-center gap-2 text-sm mx-auto"
+        >
           <ArrowLeft size={14} />
           Back to participants
         </button>
@@ -337,3 +448,53 @@ export default function ScanStep() {
     </div>
   );
 }
+
+// ─── Utility helpers ─────────────────────────────────────────────────────────
+
+function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((res, rej) => {
+    const reader = new FileReader();
+    reader.onload = () => res(reader.result as string);
+    reader.onerror = rej;
+    reader.readAsDataURL(file);
+  });
+}
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((res, rej) => {
+    const reader = new FileReader();
+    reader.onload = () => res(reader.result as string);
+    reader.onerror = rej;
+    reader.readAsDataURL(blob);
+  });
+}
+
+/** Preprocess a data-URL image for better OCR (grayscale + contrast). */
+async function preprocessDataUrl(dataUrl: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.max(1, Math.min(3, 2000 / Math.max(img.width, img.height)));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const d = imageData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        const enhanced = Math.min(255, Math.max(0, (gray - 128) * 1.5 + 128));
+        const final = enhanced > 140 ? 255 : enhanced < 90 ? 0 : enhanced;
+        d[i] = d[i + 1] = d[i + 2] = final;
+      }
+      ctx.putImageData(imageData, 0, 0);
+      resolve(canvas.toDataURL('image/png'));
+    };
+    img.onerror = reject;
+    img.src = dataUrl;
+  });
+}
+
+const delay = (ms: number) => new Promise(r => setTimeout(r, ms));

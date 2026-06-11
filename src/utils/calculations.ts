@@ -1,4 +1,4 @@
-import { BillData, PayerSummary } from '../types';
+import type { BillData, PayerSummary } from '../types';
 
 export function calculateSplit(bill: BillData): PayerSummary[] {
   const subtotal = bill.items.reduce((sum, item) => sum + item.price * item.quantity, 0);

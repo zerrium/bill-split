@@ -1,7 +1,7 @@
-import { ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Sun, Moon, Monitor, Receipt } from 'lucide-react';
 import { useApp } from '../store/context';
-import { Theme } from '../types';
+import type { Theme } from '../types';
 
 export default function Layout({ children }: { children: ReactNode }) {
   const { theme, setTheme } = useApp();
@@ -14,7 +14,6 @@ export default function Layout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: 'var(--bg)' }}>
-      {/* Header */}
       <header className="sticky top-0 z-40 border-b" style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}>
         <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -26,7 +25,6 @@ export default function Layout({ children }: { children: ReactNode }) {
             </span>
           </div>
 
-          {/* Theme switcher */}
           <div className="flex items-center gap-0.5 p-0.5 rounded-lg" style={{ backgroundColor: 'var(--surface-2)', border: '1px solid var(--border)' }}>
             {themes.map(t => (
               <button
@@ -47,7 +45,6 @@ export default function Layout({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      {/* Main */}
       <main className="max-w-2xl mx-auto px-4 py-6 pb-16">
         {children}
       </main>
