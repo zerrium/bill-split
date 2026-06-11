@@ -2,7 +2,7 @@
 > [!IMPORTANT]
 > This project is part of my experiment coding with AI (vibe coding)<br>
 > So 99% code of this repo is AI-generated and I only did some small fix for AI slop code<br>
-> I'm decided to do this experiment because I have deep knowledge in ReactJS and would like to benchmark how well AI codes in 2026<br>
+> I decided to do this experiment because I have deep knowledge in ReactJS and would like to benchmark how well AI codes in 2026<br><br>
 > Overall, the code is not perfect, but with some human interventions it is acceptable<br>
 > I have no plan to maintain this repo, unless I need to fix some known bugs/issues<br>
 > Anything bellow this text are AI-generated.
