@@ -33,22 +33,41 @@ export default function ScanStep() {
 
   useEffect(() => () => stopCamera(), [stopCamera]);
 
-  // Probe camera permission state on mount (non-blocking)
+  // Probe permission state on mount
   useEffect(() => {
     if (!navigator.permissions) return;
-    navigator.permissions.query({ name: 'camera' as PermissionName }).then(result => {
-      setCamPerm(result.state as PermState);
-      result.onchange = () => setCamPerm(result.state as PermState);
-    }).catch(() => {/* browser may not support 'camera' permission query */});
+    navigator.permissions
+      .query({ name: 'camera' as PermissionName })
+      .then(result => {
+        setCamPerm(result.state as PermState);
+        result.onchange = () => setCamPerm(result.state as PermState);
+      })
+      .catch(() => {});
   }, []);
 
-  // ─── Camera ──────────────────────────────────────────────────────────────
+  /**
+   * KEY FIX: attach stream → video AFTER mode='camera' causes the <video> to
+   * mount. We watch `mode` and `videoRef` together: once mode is 'camera' and
+   * the video element exists, assign srcObject and call play().
+   * Previously this happened before setMode(), so videoRef.current was null.
+   */
+  useEffect(() => {
+    if (mode !== 'camera') return;
+    const video = videoRef.current;
+    if (!video || !streamRef.current) return;
+
+    video.srcObject = streamRef.current;
+    video.play().catch(() => {
+      // play() can throw if the element is removed; ignore
+    });
+  }, [mode]); // re-runs whenever mode flips to 'camera'
+
+  // ─── Camera ────────────────────────────────────────────────────────────
 
   const startCamera = async () => {
-    // If already denied, show clear guidance immediately
     if (camPerm === 'denied') {
       setErrorMsg(
-        'Camera permission was denied. To fix this: open your browser site settings, find this page, and allow camera access. Then reload and try again.'
+        'Camera permission was denied. Open your browser site settings for this page, allow camera access, then reload and try again.',
       );
       setMode('error');
       return;
@@ -61,17 +80,15 @@ export default function ScanStep() {
       });
       streamRef.current = stream;
       setCamPerm('granted');
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-      }
+      // Set mode AFTER storing the stream — the useEffect above will attach it
+      // to the video element once React has rendered the camera view.
       setMode('camera');
     } catch (err) {
       const name = (err as DOMException).name;
       if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
         setCamPerm('denied');
         setErrorMsg(
-          'Camera access was denied. Open your browser\'s site settings for this page, allow camera access, then try again.'
+          "Camera access was denied. Open your browser's site settings for this page, allow camera access, then try again.",
         );
       } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
         setErrorMsg('No camera found on this device. Please upload a photo instead.');
@@ -95,7 +112,7 @@ export default function ScanStep() {
     openCrop(dataUrl);
   };
 
-  // ─── File upload ──────────────────────────────────────────────────────────
+  // ─── File upload ──────────────────────────────────────────────────────
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -126,12 +143,11 @@ export default function ScanStep() {
       return;
     }
 
-    // Regular image — read as data URL to preserve quality
     const dataUrl = await fileToDataUrl(file);
     openCrop(dataUrl);
   };
 
-  // ─── Crop ─────────────────────────────────────────────────────────────────
+  // ─── Crop ─────────────────────────────────────────────────────────────
 
   const openCrop = (dataUrl: string) => {
     setRawImageSrc(dataUrl);
@@ -149,7 +165,7 @@ export default function ScanStep() {
     setMode('choice');
   };
 
-  // ─── OCR processing ───────────────────────────────────────────────────────
+  // ─── OCR processing ───────────────────────────────────────────────────
 
   const processImage = async (source: string) => {
     setMode('processing');
@@ -218,9 +234,10 @@ export default function ScanStep() {
     }
   };
 
-  // ─── Reset ────────────────────────────────────────────────────────────────
+  // ─── Reset ────────────────────────────────────────────────────────────
 
   const reset = () => {
+    stopCamera();
     setMode('choice');
     setPreview(null);
     setRawImageSrc(null);
@@ -228,7 +245,6 @@ export default function ScanStep() {
     setStatusText('');
     setErrorMsg('');
     setConvertingHeic(false);
-    stopCamera();
   };
 
   const skipScan = () => {
@@ -239,7 +255,7 @@ export default function ScanStep() {
     setStep('items');
   };
 
-  // ─── Render ───────────────────────────────────────────────────────────────
+  // ─── Render ───────────────────────────────────────────────────────────
 
   if (mode === 'crop' && rawImageSrc) {
     return <ImageCropper imageSrc={rawImageSrc} onConfirm={handleCropConfirm} onCancel={handleCropCancel} />;
@@ -254,10 +270,9 @@ export default function ScanStep() {
         </p>
       </div>
 
-      {/* ── Choice ─────────────────────────────────────────────────────── */}
+      {/* ── Choice ───────────────────────────────────────────────────── */}
       {mode === 'choice' && (
         <div className="space-y-3">
-          {/* Camera button with permission hint */}
           <button
             onClick={startCamera}
             className="card w-full flex items-center gap-4 hover:border-indigo-400 transition-all duration-200 text-left group"
@@ -282,12 +297,11 @@ export default function ScanStep() {
             )}
           </button>
 
-          {/* Denied inline warning */}
           {camPerm === 'denied' && (
             <div className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-500/10 animate-fade-in">
               <ShieldAlert size={15} className="text-amber-400 flex-shrink-0 mt-0.5" />
               <p className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                Camera permission is blocked for this page. In your browser, go to{' '}
+                Camera permission is blocked. In your browser, go to{' '}
                 <strong style={{ color: 'var(--text)' }}>Site Settings → Camera</strong> and set it to{' '}
                 <strong style={{ color: 'var(--text)' }}>Allow</strong>, then reload this page.
               </p>
@@ -334,11 +348,17 @@ export default function ScanStep() {
         </div>
       )}
 
-      {/* ── Camera ─────────────────────────────────────────────────────── */}
+      {/* ── Camera ───────────────────────────────────────────────────── */}
       {mode === 'camera' && (
         <div className="space-y-4">
           <div className="camera-container relative bg-black" style={{ aspectRatio: '4/3' }}>
-            <video ref={videoRef} className="w-full h-full object-cover rounded-2xl" playsInline muted />
+            <video
+              ref={videoRef}
+              className="w-full h-full object-cover rounded-2xl"
+              playsInline
+              muted
+              autoPlay
+            />
             <div className="camera-overlay">
               <div className="camera-corner top-3 left-3 border-t-2 border-l-2 rounded-tl-md" />
               <div className="camera-corner top-3 right-3 border-t-2 border-r-2 rounded-tr-md" />
@@ -346,7 +366,10 @@ export default function ScanStep() {
               <div className="camera-corner bottom-3 right-3 border-b-2 border-r-2 rounded-br-md" />
             </div>
             <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-4">
-              <button onClick={reset} className="w-12 h-12 rounded-full bg-black/50 flex items-center justify-center text-white backdrop-blur-sm">
+              <button
+                onClick={reset}
+                className="w-12 h-12 rounded-full bg-black/50 flex items-center justify-center text-white backdrop-blur-sm"
+              >
                 <X size={18} />
               </button>
               <button
@@ -364,7 +387,7 @@ export default function ScanStep() {
         </div>
       )}
 
-      {/* ── Processing ─────────────────────────────────────────────────── */}
+      {/* ── Processing ───────────────────────────────────────────────── */}
       {mode === 'processing' && (
         <div className="card space-y-5">
           {preview && !convertingHeic && (
@@ -394,7 +417,7 @@ export default function ScanStep() {
         </div>
       )}
 
-      {/* ── Done ───────────────────────────────────────────────────────── */}
+      {/* ── Done ─────────────────────────────────────────────────────── */}
       {mode === 'done' && (
         <div className="card space-y-4">
           {preview && (
@@ -424,7 +447,7 @@ export default function ScanStep() {
         </div>
       )}
 
-      {/* ── Error ──────────────────────────────────────────────────────── */}
+      {/* ── Error ────────────────────────────────────────────────────── */}
       {mode === 'error' && (
         <div className="card space-y-4">
           <div className="flex items-start gap-3 p-3 rounded-xl bg-red-500/10">
@@ -483,7 +506,6 @@ async function preprocessDataUrl(dataUrl: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
-      // Scale up small images for better OCR, cap at 3×
       const scale = Math.max(1, Math.min(3, 2000 / Math.max(img.width, img.height)));
       const canvas = document.createElement('canvas');
       canvas.width = Math.round(img.width * scale);
