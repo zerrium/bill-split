@@ -348,41 +348,54 @@ export default function ScanStep() {
         </div>
       )}
 
-      {/* ── Camera ───────────────────────────────────────────────────── */}
+      {/* ── Camera — fullscreen overlay ──────────────────────────── */}
       {mode === 'camera' && (
-        <div className="space-y-4">
-          <div className="camera-container relative bg-black" style={{ aspectRatio: '4/3' }}>
-            <video
-              ref={videoRef}
-              className="w-full h-full object-cover rounded-2xl"
-              playsInline
-              muted
-              autoPlay
-            />
-            <div className="camera-overlay">
-              <div className="camera-corner top-3 left-3 border-t-2 border-l-2 rounded-tl-md" />
-              <div className="camera-corner top-3 right-3 border-t-2 border-r-2 rounded-tr-md" />
-              <div className="camera-corner bottom-3 left-3 border-b-2 border-l-2 rounded-bl-md" />
-              <div className="camera-corner bottom-3 right-3 border-b-2 border-r-2 rounded-br-md" />
-            </div>
-            <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-4">
-              <button
-                onClick={reset}
-                className="w-12 h-12 rounded-full bg-black/50 flex items-center justify-center text-white backdrop-blur-sm"
-              >
-                <X size={18} />
-              </button>
-              <button
-                onClick={capturePhoto}
-                className="w-16 h-16 rounded-full bg-white flex items-center justify-center shadow-lg border-4 border-white/30 active:scale-95 transition-transform"
-              >
-                <div className="w-12 h-12 rounded-full bg-indigo-500" />
-              </button>
-            </div>
+        <div className="fixed inset-0 z-50 bg-black flex flex-col">
+          {/* Live feed — covers the full screen */}
+          <video
+            ref={videoRef}
+            className="absolute inset-0 w-full h-full object-cover"
+            playsInline
+            muted
+            autoPlay
+          />
+
+          {/* Corner frame guides */}
+          <div className="absolute inset-0 pointer-events-none">
+            {/* top-left */}
+            <div className="absolute top-16 left-6 w-8 h-8 border-t-2 border-l-2 border-white/70 rounded-tl-md" />
+            {/* top-right */}
+            <div className="absolute top-16 right-6 w-8 h-8 border-t-2 border-r-2 border-white/70 rounded-tr-md" />
+            {/* bottom-left — above toolbar */}
+            <div className="absolute bottom-28 left-6 w-8 h-8 border-b-2 border-l-2 border-white/70 rounded-bl-md" />
+            {/* bottom-right */}
+            <div className="absolute bottom-28 right-6 w-8 h-8 border-b-2 border-r-2 border-white/70 rounded-br-md" />
           </div>
-          <div className="flex items-center justify-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
-            <Crop size={12} className="text-indigo-400" />
-            You'll crop the photo before it's scanned
+
+          {/* Top bar — close button */}
+          <div className="relative z-10 flex items-center justify-between px-5 pt-12 pb-3">
+            <button
+              onClick={reset}
+              className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center text-white active:scale-95 transition-transform"
+            >
+              <X size={20} />
+            </button>
+            <span className="text-white/70 text-sm font-medium">Point at receipt</span>
+            <div className="w-10" /> {/* spacer */}
+          </div>
+
+          {/* Bottom bar — hint + shutter */}
+          <div className="relative z-10 mt-auto pb-10 pt-4 flex flex-col items-center gap-4">
+            <div className="flex items-center gap-2 text-white/60 text-xs">
+              <Crop size={12} className="text-indigo-400" />
+              You'll crop the photo after capturing
+            </div>
+            <button
+              onClick={capturePhoto}
+              className="w-20 h-20 rounded-full bg-white/20 backdrop-blur-sm border-4 border-white flex items-center justify-center active:scale-95 transition-transform shadow-2xl"
+            >
+              <div className="w-14 h-14 rounded-full bg-white" />
+            </button>
           </div>
         </div>
       )}

@@ -1,11 +1,16 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { version } from './package.json'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const appName = (env.VITE_APP_NAME ?? '').trim() || 'BillSplit'
   const appSlug = appName.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+
+  // Vite only replaces %VITE_*% tokens if the variable is actually in env.
+  // We inject it explicitly so it's always available even when not set in .env.
+  process.env.VITE_APP_NAME = appName
 
   return {
     plugins: [
@@ -46,6 +51,7 @@ export default defineConfig(({ mode }) => {
     // Expose VITE_APP_NAME to client code via import.meta.env
     define: {
       'import.meta.env.VITE_APP_NAME': JSON.stringify(appName),
+      'import.meta.env.VITE_APP_VERSION': JSON.stringify(version),
     },
     optimizeDeps: {
       include: ['tesseract.js'],

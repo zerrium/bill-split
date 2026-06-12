@@ -54,6 +54,11 @@ export default function Layout({ children }: { children: ReactNode }) {
 
       <main className="max-w-2xl mx-auto px-4 py-6 pb-16">
         {children}
+        <footer className="mt-10 text-center">
+          <span className="text-[11px] font-mono" style={{ color: 'var(--text-muted)' }}>
+            {APP_NAME} v{import.meta.env.VITE_APP_VERSION}
+          </span>
+        </footer>
       </main>
     </div>
   );
