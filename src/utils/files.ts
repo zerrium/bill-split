@@ -29,8 +29,9 @@ export async function preprocessDataUrl(dataUrl: string): Promise<string> {
             const d = ctx.getImageData(0, 0, canvas.width, canvas.height);
             for (let i = 0; i < d.data.length; i += 4) {
                 const gray = 0.299 * d.data[i] + 0.587 * d.data[i + 1] + 0.114 * d.data[i + 2];
-                const c = Math.min(255, Math.max(0, (gray - 128) * 1.5 + 128));
-                const v = c > 140 ? 255 : c < 90 ? 0 : c;
+                // Use grayscale + moderate contrast instead of hard thresholding.
+                // Thresholding can erase faint thermal-printer characters.
+                const v = Math.min(255, Math.max(0, (gray - 128) * 1.35 + 128));
                 d.data[i] = d.data[i + 1] = d.data[i + 2] = v;
             }
             ctx.putImageData(d, 0, 0);

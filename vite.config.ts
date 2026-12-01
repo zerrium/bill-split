@@ -6,8 +6,6 @@ import { version } from './package.json'
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const appName = (env.VITE_APP_NAME ?? '').trim() || 'BillSplit'
-  const appSlug = appName.toLowerCase().replace(/[^a-z0-9]+/g, '-')
-
   // Vite only replaces %VITE_*% tokens if the variable is actually in env.
   // We inject it explicitly so it's always available even when not set in .env.
   process.env.VITE_APP_NAME = appName
@@ -33,18 +31,8 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-          globIgnores: ['**/tesseract/**'],
-          runtimeCaching: [
-            {
-              urlPattern: /^https:\/\/unpkg\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: `${appSlug}-unpkg-cache`,
-                expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 },
-              },
-            },
-          ],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,wasm,gz}'],
+          runtimeCaching: [],
         },
       }),
     ],

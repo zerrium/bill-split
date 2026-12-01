@@ -1,4 +1,4 @@
-import Tesseract from 'tesseract.js';
+import Tesseract, { PSM } from 'tesseract.js';
 import type { LineItem } from '../types';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -6,7 +6,12 @@ export async function runOCR(
   imageSource: File | string,
   onProgress: (progress: number, status: string) => void
 ): Promise<string> {
-  const result = await Tesseract.recognize(imageSource, 'eng', {
+  // Keep the OCR engine, WASM cores, and language data inside the PWA.
+  const worker = await Tesseract.createWorker('eng+ind', 1, {
+    workerPath: '/tesseract/worker.min.js',
+    corePath: '/tesseract',
+    langPath: '/tessdata',
+    cacheMethod: 'write',
     logger: (m) => {
       if (m.status === 'recognizing text') {
         onProgress(Math.round(m.progress * 100), 'Reading text from receipt…');
@@ -21,7 +26,17 @@ export async function runOCR(
       }
     },
   });
-  return result.data.text;
+
+  try {
+    await worker.setParameters({
+      tessedit_pageseg_mode: PSM.SINGLE_BLOCK,
+      preserve_interword_spaces: '1',
+    });
+    const result = await worker.recognize(imageSource);
+    return result.data.text;
+  } finally {
+    await worker.terminate();
+  }
 }
 
 interface ParsedItem {
@@ -34,8 +49,10 @@ export function parseReceiptText(text: string): ParsedItem[] {
   const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
   const items: ParsedItem[] = [];
 
-  // Patterns for currency values
-  const pricePattern = /(?:(?:\d{1,3}[.,])+\d{3}|\d+)[.,]\d{2}/;
+  // Receipts commonly use decimal prices (2.50) or whole-number prices with
+  // thousands separators (12.000 / 15,000), especially for IDR. Match the
+  // final numeric token so item names may contain numbers too.
+  const pricePattern = /(?:\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]\d{1,2})?\s*$/;
   // Words to exclude (headers, totals, etc.)
   const skipKeywords = /^(total|subtotal|sub.total|tax|vat|gst|tip|gratuity|cash|change|card|visa|mastercard|amex|receipt|invoice|order|table|server|thank|welcome|phone|address|date|time|bill|check|payment|balance|amount|due|paid|discount|promo|coupon|loyalty|points|earn|redeem)/i;
 
@@ -46,9 +63,8 @@ export function parseReceiptText(text: string): ParsedItem[] {
     const priceMatch = line.match(pricePattern);
     if (!priceMatch) continue;
 
-    const priceStr = priceMatch[0].replace(/,(\d{2})$/, '.$1').replace(/[^0-9.]/g, '');
-    const price = parseFloat(priceStr);
-    if (isNaN(price) || price <= 0 || price > 9999) continue;
+    const price = parseReceiptPrice(priceMatch[0]);
+    if (isNaN(price) || price <= 0 || price > 100_000_000) continue;
 
     // Extract name: everything before the price
     let name = line.slice(0, priceMatch.index).trim();
@@ -71,6 +87,28 @@ export function parseReceiptText(text: string): ParsedItem[] {
   }
 
   return items;
+}
+
+function parseReceiptPrice(raw: string): number {
+  const value = raw.trim().replace(/\s/g, '');
+  const lastComma = value.lastIndexOf(',');
+  const lastDot = value.lastIndexOf('.');
+  const separator = Math.max(lastComma, lastDot);
+
+  if (separator < 0) return Number(value);
+
+  const fractionDigits = value.length - separator - 1;
+  // Three digits after a separator is normally a thousands group: 12.000.
+  if (fractionDigits === 3) return Number(value.replace(/[.,]/g, ''));
+
+  // One or two digits after a separator is a decimal price: 2.50 / 2,50.
+  if (fractionDigits <= 2) {
+    const integerPart = value.slice(0, separator).replace(/[.,]/g, '');
+    const fractionPart = value.slice(separator + 1);
+    return Number(`${integerPart}.${fractionPart}`);
+  }
+
+  return Number(value.replace(/[.,]/g, ''));
 }
 
 export function convertToLineItems(parsed: ParsedItem[]): LineItem[] {
