@@ -154,6 +154,8 @@ export async function exportToImage(elementId: string): Promise<void> {
 
   const clone = element.cloneNode(true) as HTMLElement;
   // clone.style.cssText = '';
+  clone.style.width = '100%';
+  clone.style.boxSizing = 'border-box';
   clone.style.overflow  = 'visible';
   clone.style.maxHeight = 'none';
   clone.style.height    = 'auto';
@@ -168,6 +170,10 @@ export async function exportToImage(elementId: string): Promise<void> {
 
   clone.querySelectorAll<HTMLElement>('.overflow-hidden').forEach(el => {
     el.style.overflow = 'visible';
+  });
+  clone.querySelectorAll<HTMLElement>('.card').forEach(el => {
+    el.style.width = '100%';
+    el.style.boxSizing = 'border-box';
   });
 
   const EXPORT_WIDTH = 480;

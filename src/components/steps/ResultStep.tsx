@@ -169,7 +169,7 @@ export default function ResultStep() {
                   <span className="font-mono">{formatCurrency(serviceCharge, bill.currency)}</span>
                 </div>
               )}
-              <div className="flex justify-between text-sm font-bold pt-2 border-t" style={{ borderColor: 'var(--border)' }}>
+              <div className="flex justify-between text-sm font-bold pt-2 border-t" style={{ borderColor: 'var(--border)', marginTop: '0.5rem' }}>
                 <span style={{ color: 'var(--text)' }}>Total</span>
                 <span className="font-mono text-indigo-400">{formatCurrency(total, bill.currency)}</span>
               </div>

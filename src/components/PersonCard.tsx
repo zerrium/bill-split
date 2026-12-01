@@ -41,7 +41,7 @@ export function PersonCard({ summary, currency, isExpanded, onToggle, exportMode
             {isExpanded && (
                 <div className={`mt-3 pt-3 border-t space-y-1.5 ${exportMode ? '' : 'animate-fade-in'}`} style={{ borderColor: 'var(--border)' }}>
                     {items.map(({ item, amount, share }) => (
-                        <div key={item.id} className="flex items-center justify-between text-xs py-1">
+                        <div key={item.id} className="text-xs py-1" style={exportMode ? { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', columnGap: '0.75rem' } : { display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                             <div className="flex-1 min-w-0 flex items-center gap-2">
                                 <span style={{ color: 'var(--text)' }} className={exportMode ? 'whitespace-normal break-words leading-relaxed' : 'truncate'}>{item.name}</span>
                                 {share < 1 && (
@@ -58,29 +58,29 @@ export function PersonCard({ summary, currency, isExpanded, onToggle, exportMode
                     ))}
 
                     <div className="pt-1.5 border-t space-y-1" style={{ borderColor: 'var(--border)' }}>
-                        <div className="flex justify-between text-xs" style={{ color: 'var(--text-muted)' }}>
+                        <div className="text-xs" style={{ color: 'var(--text-muted)', ...(exportMode ? { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center' } : { display: 'flex', justifyContent: 'space-between' }) }}>
                             <span>Items subtotal</span>
                             <span className="font-mono">{formatCurrency(subtotal, currency)}</span>
                         </div>
                         {taxShare > 0 && (
-                            <div className="flex justify-between text-xs" style={{ color: 'var(--text-muted)' }}>
+                            <div className="text-xs" style={{ color: 'var(--text-muted)', ...(exportMode ? { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center' } : { display: 'flex', justifyContent: 'space-between' }) }}>
                                 <span>Tax share</span>
                                 <span className="font-mono">{formatCurrency(taxShare, currency)}</span>
                             </div>
                         )}
                         {serviceChargeShare > 0 && (
-                          <div className="flex justify-between text-xs">
-                            <span style={{ color: 'var(--text-muted)' }}>Service charge share</span>
+                          <div className="text-xs" style={{ color: 'var(--text-muted)', ...(exportMode ? { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center' } : { display: 'flex', justifyContent: 'space-between' }) }}>
+                            <span>Service charge share</span>
                             <span className="font-mono" style={{ color: 'var(--text-muted)' }}>{formatCurrency(serviceChargeShare, currency)}</span>
                           </div>
                         )}
                         {tipShare > 0 && (
-                            <div className="flex justify-between text-xs" style={{ color: 'var(--text-muted)' }}>
+                            <div className="text-xs" style={{ color: 'var(--text-muted)', ...(exportMode ? { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center' } : { display: 'flex', justifyContent: 'space-between' }) }}>
                                 <span>Tip share</span>
                                 <span className="font-mono">{formatCurrency(tipShare, currency)}</span>
                             </div>
                         )}
-                        <div className="flex justify-between text-sm font-bold pt-1.5 border-t" style={{ borderColor: 'var(--border)' }}>
+                        <div className="text-sm font-bold pt-1.5 border-t" style={{ borderColor: 'var(--border)', ...(exportMode ? { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', marginTop: '0.5rem' } : { display: 'flex', justifyContent: 'space-between' }) }}>
                             <span style={{ color: 'var(--text)' }}>Total owed</span>
                             <span className="font-mono" style={{ color: payer.color }}>
                 {formatCurrency(total, currency)}
