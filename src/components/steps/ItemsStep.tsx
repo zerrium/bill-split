@@ -8,11 +8,13 @@ import { ItemRow } from "../ItemRow.tsx";
 
 export default function ItemsStep() {
   const { bill, setBill, setStep } = useApp();
-  const [showTaxTip, setShowTaxTip] = useState(bill.taxRate > 0 || bill.tipAmount > 0);
+  const [showTaxTip, setShowTaxTip] = useState(bill.taxRate > 0 || (bill.taxAmount ?? 0) > 0 || bill.tipAmount > 0 || (bill.serviceCharge ?? 0) > 0);
   // Track which item id is pending deletion; null = no dialog open
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
-  const [tax, setTax] = useState(bill?.taxRate || '');
+  const [taxMode, setTaxMode] = useState<'rate' | 'amount'>(bill.taxMode ?? 'rate');
+  const [tax, setTax] = useState(bill.taxMode === 'amount' ? (bill.taxAmount ?? bill.taxRate) || '' : bill.taxRate || '');
   const [tip, setTip] = useState(bill?.tipAmount || '');
+  const [serviceCharge, setServiceCharge] = useState(bill?.serviceCharge || '');
 
   const updateItem = (id: string, updates: Partial<LineItem>) => {
     setBill({ ...bill, items: bill.items.map(i => i.id === id ? { ...i, ...updates } : i) });
@@ -48,6 +50,7 @@ export default function ItemsStep() {
   const unassignedItems = bill.items.filter(i => i.assignedTo.length === 0);
   const canProceed = bill.items.length > 0 && unassignedItems.length === 0;
   const subtotal = bill.items.reduce((s, i) => s + i.price * i.quantity, 0);
+  const taxAmount = taxMode === 'amount' ? (bill.taxAmount ?? bill.taxRate) : subtotal * bill.taxRate / 100;
 
   return (
     <>
@@ -96,22 +99,32 @@ export default function ItemsStep() {
           </button>
         </div>
 
-        {/* Tax & Tip */}
+        {/* Tax, Service Charge & Tip */}
         <div className="card space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold" style={{ color: 'var(--text)' }}>Tax & Tip</h3>
+            <h3 className="text-sm font-semibold" style={{ color: 'var(--text)' }}>Tax, Service Charge & Tip</h3>
             <button
               onClick={() => setShowTaxTip(!showTaxTip)}
               className="text-xs text-indigo-400 hover:text-indigo-300"
             >
-              {showTaxTip ? 'Hide' : 'Add tax or tip'}
+              {showTaxTip ? 'Hide' : 'Add tax, service charge or tip'}
             </button>
           </div>
 
           {showTaxTip && (
             <div className="grid grid-cols-2 gap-3 animate-fade-in">
               <div>
-                <label className="label flex items-center gap-1"><Percent size={10} /> Tax Rate</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="label flex items-center gap-1 mb-0">{taxMode === 'rate' ? <Percent size={10} /> : <DollarSign size={10} />} {taxMode === 'rate' ? 'Tax Rate' : 'Tax Amount'}</label>
+                  <button type="button" onClick={() => {
+                    const nextMode = taxMode === 'rate' ? 'amount' : 'rate';
+                    setTaxMode(nextMode);
+                    setTax(nextMode === 'amount' ? (bill.taxAmount ?? taxAmount) : bill.taxRate);
+                    setBill({ ...bill, taxMode: nextMode, taxAmount: nextMode === 'amount' ? taxAmount : bill.taxAmount });
+                  }} className="text-[10px] text-indigo-400 hover:text-indigo-300">
+                    Use {taxMode === 'rate' ? 'amount' : 'rate'}
+                  </button>
+                </div>
                 <div className="relative">
                   <input
                     inputMode="decimal"
@@ -119,7 +132,7 @@ export default function ItemsStep() {
                     className="input-field pr-8"
                     placeholder="0"
                     value={tax}
-                    min={0} max={50} step={0.5}
+                    min={0} max={taxMode === 'rate' ? 50 : undefined} step={taxMode === 'rate' ? 0.5 : 0.01}
                     onChange={e => {
                       const regex = /^\d*(?:[.,]\d{0,2})?$/
                       const v = e.target.value?.replaceAll(',', '.')
@@ -129,11 +142,11 @@ export default function ItemsStep() {
                     }}
                     onBlur={() => {
                       const v = parseFloat((tax || '0') as string)
-                      setBill({ ...bill, taxRate: v })
+                      setBill({ ...bill, taxRate: taxMode === 'rate' ? v : bill.taxRate, taxAmount: taxMode === 'amount' ? v : bill.taxAmount, taxMode })
                       setTax(v)
                     }}
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs" style={{ color: 'var(--text-muted)' }}>%</span>
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs" style={{ color: 'var(--text-muted)' }}>{taxMode === 'rate' ? '%' : bill.currency}</span>
                 </div>
               </div>
               <div>
@@ -162,6 +175,16 @@ export default function ItemsStep() {
                   <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs" style={{ color: 'var(--text-muted)' }}>{bill.currency}</span>
                 </div>
               </div>
+              <div className="col-span-2">
+                <label className="label flex items-center gap-1"><DollarSign size={10} /> Service charge</label>
+                <div className="relative">
+                  <input inputMode="decimal" className="input-field pr-12" placeholder="0.00" value={serviceCharge} min={0} step={0.01}
+                    onChange={e => { const v = e.target.value.replaceAll(',', '.'); if (v === '' || /^\d*(?:[.,]\d{0,2})?$/.test(v)) setServiceCharge(v); }}
+                    onBlur={() => { const v = parseFloat((serviceCharge || '0') as string); setBill({ ...bill, serviceCharge: v }); setServiceCharge(v); }}
+                  />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs" style={{ color: 'var(--text-muted)' }}>{bill.currency}</span>
+                </div>
+              </div>
             </div>
           )}
 
@@ -172,11 +195,11 @@ export default function ItemsStep() {
                 {new Intl.NumberFormat('en-US', { style: 'currency', currency: bill.currency }).format(subtotal)}
               </span>
             </div>
-            {bill.taxRate > 0 && (
+            {taxAmount > 0 && (
               <div className="flex justify-between text-sm mt-1">
-                <span style={{ color: 'var(--text-muted)' }}>Tax ({bill.taxRate}%)</span>
+                <span style={{ color: 'var(--text-muted)' }}>{taxMode === 'rate' ? `Tax (${bill.taxRate}%)` : 'Tax'}</span>
                 <span className="font-mono" style={{ color: 'var(--text-muted)' }}>
-                  {new Intl.NumberFormat('en-US', { style: 'currency', currency: bill.currency }).format(subtotal * bill.taxRate / 100)}
+                  {new Intl.NumberFormat('en-US', { style: 'currency', currency: bill.currency }).format(taxAmount)}
                 </span>
               </div>
             )}
@@ -188,11 +211,17 @@ export default function ItemsStep() {
                 </span>
               </div>
             )}
+            {bill.serviceCharge > 0 && (
+              <div className="flex justify-between text-sm mt-1 col-span-2">
+                <span style={{ color: 'var(--text-muted)' }}>Service charge</span>
+                <span className="font-mono" style={{ color: 'var(--text-muted)' }}>{new Intl.NumberFormat('en-US', { style: 'currency', currency: bill.currency }).format(bill.serviceCharge)}</span>
+              </div>
+            )}
             <div className="flex justify-between text-sm font-bold mt-2 pt-2 border-t" style={{ borderColor: 'var(--border)' }}>
               <span style={{ color: 'var(--text)' }}>Total</span>
               <span className="font-mono text-indigo-400">
                 {new Intl.NumberFormat('en-US', { style: 'currency', currency: bill.currency }).format(
-                  subtotal + subtotal * bill.taxRate / 100 + bill.tipAmount
+                  subtotal + taxAmount + bill.tipAmount + (bill.serviceCharge || 0)
                 )}
               </span>
             </div>

@@ -11,7 +11,7 @@ interface PersonCardProps {
 }
 
 export function PersonCard({ summary, currency, isExpanded, onToggle, exportMode = false, }: PersonCardProps) {
-    const { payer, items, subtotal, taxShare, tipShare, total } = summary;
+    const { payer, items, subtotal, taxShare, tipShare, serviceChargeShare, total } = summary;
 
     return (
         <div className={`card ${exportMode ? 'overflow-visible' : 'overflow-hidden transition-all'}`}>
@@ -67,6 +67,12 @@ export function PersonCard({ summary, currency, isExpanded, onToggle, exportMode
                                 <span>Tax share</span>
                                 <span className="font-mono">{formatCurrency(taxShare, currency)}</span>
                             </div>
+                        )}
+                        {serviceChargeShare > 0 && (
+                          <div className="flex justify-between text-xs">
+                            <span style={{ color: 'var(--text-muted)' }}>Service charge share</span>
+                            <span className="font-mono" style={{ color: 'var(--text-muted)' }}>{formatCurrency(serviceChargeShare, currency)}</span>
+                          </div>
                         )}
                         {tipShare > 0 && (
                             <div className="flex justify-between text-xs" style={{ color: 'var(--text-muted)' }}>

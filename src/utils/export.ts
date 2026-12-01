@@ -7,7 +7,7 @@ import { APP_NAME, APP_SLUG } from '../config';
 
 export async function exportToPDF(bill: BillData, summaries: PayerSummary[]): Promise<void> {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-  const { subtotal, taxAmount, total } = getBillTotals(bill);
+  const { subtotal, taxAmount, total, serviceCharge } = getBillTotals(bill);
   const currency = bill.currency;
 
   doc.setFillColor(99, 102, 241);
@@ -57,8 +57,9 @@ export async function exportToPDF(bill: BillData, summaries: PayerSummary[]): Pr
 
   const totalsData: string[][] = [
     ['Subtotal', formatCurrency(subtotal, currency)],
-    ...(bill.taxRate > 0 ? [[`Tax (${bill.taxRate}%)`, formatCurrency(taxAmount, currency)]] : []),
+    ...(taxAmount > 0 ? [[bill.taxMode === 'rate' ? `Tax (${bill.taxRate}%)` : 'Tax', formatCurrency(taxAmount, currency)]] : []),
     ...(bill.tipAmount > 0 ? [['Tip', formatCurrency(bill.tipAmount, currency)]] : []),
+    ...(serviceCharge > 0 ? [['Service charge', formatCurrency(serviceCharge, currency)]] : []),
     ['TOTAL', formatCurrency(total, currency)],
   ];
 
@@ -107,6 +108,7 @@ export async function exportToPDF(bill: BillData, summaries: PayerSummary[]): Pr
     ]);
     if (summary.taxShare > 0) personRows.push(['Tax share', '', formatCurrency(summary.taxShare, currency)]);
     if (summary.tipShare > 0) personRows.push(['Tip share', '', formatCurrency(summary.tipShare, currency)]);
+    if (summary.serviceChargeShare > 0) personRows.push(['Service charge share', '', formatCurrency(summary.serviceChargeShare, currency)]);
 
     autoTable(doc, {
       startY: y,

@@ -19,7 +19,10 @@ export interface BillData {
   payers: Payer[];
   items: LineItem[];
   taxRate: number;
+  taxAmount?: number;
+  taxMode?: 'rate' | 'amount';
   tipAmount: number;
+  serviceCharge: number;
   currency: string;
 }
 
@@ -29,6 +32,7 @@ export interface PayerSummary {
   subtotal: number;
   taxShare: number;
   tipShare: number;
+  serviceChargeShare: number;
   total: number;
 }
 

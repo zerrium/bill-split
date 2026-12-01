@@ -20,7 +20,10 @@ export function makeFreshBill(): BillData {
     payers: [],
     items: [],
     taxRate: 0,
+    taxAmount: 0,
+    taxMode: 'rate',
     tipAmount: 0,
+    serviceCharge: 0,
     currency: 'USD',
   };
 }

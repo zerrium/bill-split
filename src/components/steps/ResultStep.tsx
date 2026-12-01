@@ -15,7 +15,7 @@ export default function ResultStep() {
   const [showNewBillConfirm, setShowNewBillConfirm] = useState(false);
 
   const summaries = calculateSplit(bill);
-  const { subtotal, taxAmount, total } = getBillTotals(bill);
+  const { subtotal, taxAmount, total, serviceCharge } = getBillTotals(bill);
 
   const handleExportPDF = async () => {
     setExporting(true);
@@ -89,8 +89,9 @@ export default function ResultStep() {
             <div className="mt-4 pt-4 border-t border-white/20 flex justify-between text-xs text-white/60">
               <span>{bill.items.length} items</span>
               <span>{bill.payers.length} people</span>
-              {bill.taxRate > 0 && <span>Tax {bill.taxRate}%</span>}
+              {taxAmount > 0 && <span>Tax {bill.taxMode === 'rate' ? `${bill.taxRate}%` : formatCurrency(taxAmount, bill.currency)}</span>}
               {bill.tipAmount > 0 && <span>Tip {formatCurrency(bill.tipAmount, bill.currency)}</span>}
+              {serviceCharge > 0 && <span>Service {formatCurrency(serviceCharge, bill.currency)}</span>}
             </div>
           </div>
 
@@ -150,9 +151,9 @@ export default function ResultStep() {
                 <span>Subtotal</span>
                 <span className="font-mono">{formatCurrency(subtotal, bill.currency)}</span>
               </div>
-              {bill.taxRate > 0 && (
+              {taxAmount > 0 && (
                 <div className="flex justify-between text-xs" style={{ color: 'var(--text-muted)' }}>
-                  <span>Tax ({bill.taxRate}%)</span>
+                  <span>{bill.taxMode === 'rate' ? `Tax (${bill.taxRate}%)` : 'Tax'}</span>
                   <span className="font-mono">{formatCurrency(taxAmount, bill.currency)}</span>
                 </div>
               )}
@@ -160,6 +161,12 @@ export default function ResultStep() {
                 <div className="flex justify-between text-xs" style={{ color: 'var(--text-muted)' }}>
                   <span>Tip</span>
                   <span className="font-mono">{formatCurrency(bill.tipAmount, bill.currency)}</span>
+                </div>
+              )}
+              {serviceCharge > 0 && (
+                <div className="flex justify-between text-xs" style={{ color: 'var(--text-muted)' }}>
+                  <span>Service charge</span>
+                  <span className="font-mono">{formatCurrency(serviceCharge, bill.currency)}</span>
                 </div>
               )}
               <div className="flex justify-between text-sm font-bold pt-2 border-t" style={{ borderColor: 'var(--border)' }}>
