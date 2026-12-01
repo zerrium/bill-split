@@ -31,6 +31,9 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
+          // Tesseract WASM and traineddata files are intentionally large but
+          // must be precached for a genuinely offline first run.
+          maximumFileSizeToCacheInBytes: 50 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,wasm,gz}'],
           runtimeCaching: [],
         },
